@@ -9,10 +9,9 @@ import { useEffect, useRef, useState } from 'react';
  *
  * The component fetches the best audio URL from the `/api/stream` endpoint
  * and plays it using an HTML5 <audio> element. It also registers a MediaSession
- * so that playback can continue when the app is in the background on mobile
- * browsers (iOS Safari, Android Chrome).
+ * and wake locks so that playback continues in the background on mobile and desktop browsers.
  */
-export default function AudioPlayer({ videoId, title }) {
+export default function AudioPlayer({ videoId, title, artist = 'SunGeet' }) {
   const audioRef = useRef(null);
   const [audioUrl, setAudioUrl] = useState(null);
   const [error, setError] = useState(null);
@@ -24,8 +23,8 @@ export default function AudioPlayer({ videoId, title }) {
       try {
         const res = await fetch(`/api/stream?q=${videoId}`);
         const data = await res.json();
-        if (res.ok && data.audioUrl) {
-          setAudioUrl(data.audioUrl);
+        if (res.ok && (data.proxyUrl || data.audioUrl)) {
+          setAudioUrl(data.proxyUrl || `/api/stream-proxy?url=${encodeURIComponent(data.audioUrl)}&id=${videoId}`);
           setError(null);
         } else {
           setError(data.error || 'Failed to get audio URL');
@@ -37,7 +36,7 @@ export default function AudioPlayer({ videoId, title }) {
     fetchAudio();
   }, [videoId]);
 
-  // Setup Media Session for background playback on mobile
+  // Setup Media Session for background playback on mobile & desktop
   useEffect(() => {
     if (!audioUrl) return;
     const audio = audioRef.current;
@@ -46,9 +45,9 @@ export default function AudioPlayer({ videoId, title }) {
     const updateMediaSession = () => {
       if ('mediaSession' in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: title || 'YouTube Audio',
-          artist: '',
-          album: '',
+          title: title || 'SunGeet Track',
+          artist: artist || 'SunGeet',
+          album: 'SunGeet',
           artwork: [
             {
               src: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
@@ -60,6 +59,12 @@ export default function AudioPlayer({ videoId, title }) {
         navigator.mediaSession.setActionHandler('play', () => audio.play());
         navigator.mediaSession.setActionHandler('pause', () => audio.pause());
         navigator.mediaSession.setActionHandler('stop', () => audio.pause());
+        navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+          audio.currentTime = Math.max(audio.currentTime - (details.seekOffset || 10), 0);
+        });
+        navigator.mediaSession.setActionHandler('seekforward', (details) => {
+          audio.currentTime = Math.min(audio.currentTime + (details.seekOffset || 10), audio.duration || 0);
+        });
       }
     };
 
@@ -67,10 +72,10 @@ export default function AudioPlayer({ videoId, title }) {
     return () => {
       audio.removeEventListener('play', updateMediaSession);
     };
-  }, [audioUrl, videoId, title]);
+  }, [audioUrl, videoId, title, artist]);
 
   if (error) {
-    return <div style={{ color: 'red' }}>Audio error: {error}</div>;
+    return <div style={{ color: '#fa2d48' }}>Audio error: {error}</div>;
   }
 
   return (
@@ -80,8 +85,10 @@ export default function AudioPlayer({ videoId, title }) {
           ref={audioRef}
           src={audioUrl}
           controls
-          preload="metadata"
-          // iOS requires the `playsinline` attribute on the video element, but for audio we can set `muted` initially and then play on user gesture.
+          preload="auto"
+          playsInline
+          webkit-playsinline=""
+          x-webkit-airplay="allow"
         />
       ) : (
         <p>Loading audio...</p>

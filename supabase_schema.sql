@@ -1,11 +1,13 @@
 /*
-  SUNGEET DATABASE SCHEMA - FULL SETUP
+  SUNGEET DATABASE SCHEMA - COMPLETE CLEAN SETUP
 
-  Run this entire SQL in your Supabase SQL Editor to:
-  1. Create the user_plans table (if it doesn't exist).
-  2. Create the user_activity table for time tracking.
-  3. Create the get_admin_stats RPC function.
-  4. Set up all necessary RLS policies.
+  Run this entire SQL in your Supabase SQL Editor:
+  1. Creates user_plans table
+  2. Creates plans table
+  3. Creates user_activity table
+  4. Creates get_admin_stats RPC function
+  5. Creates admin_update_user_plan RPC function
+  6. Sets up RLS policies & permissions
 */
 
 -- ════════════════════════════════════════════════════════════════
@@ -32,6 +34,10 @@ BEGIN
     CREATE POLICY "Users can update their own plan" ON public.user_plans
       FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can insert their own plan') THEN
+    CREATE POLICY "Users can insert their own plan" ON public.user_plans
+      FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+  END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.handle_new_user_plan()
@@ -53,7 +59,56 @@ SELECT id, 'free' FROM auth.users
 ON CONFLICT (user_id) DO NOTHING;
 
 -- ════════════════════════════════════════════════════════════════
--- 2. USER ACTIVITY TABLE (time tracking)
+-- 2. PLANS DEFINITION TABLE
+-- ════════════════════════════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS public.plans (
+  id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  price NUMERIC NOT NULL DEFAULT 0,
+  period TEXT NOT NULL DEFAULT '/month',
+  description TEXT DEFAULT '',
+  color TEXT NOT NULL DEFAULT 'from-white/10 to-white/5',
+  border_color TEXT NOT NULL DEFAULT 'border-white/10',
+  accent_color TEXT NOT NULL DEFAULT 'text-white/60',
+  features JSONB NOT NULL DEFAULT '[]',
+  badge TEXT DEFAULT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Plans are publicly readable') THEN
+    CREATE POLICY "Plans are publicly readable" ON public.plans
+      FOR SELECT TO anon, authenticated USING (true);
+  END IF;
+END $$;
+
+INSERT INTO public.plans (id, display_name, price, period, description, color, border_color, accent_color, features, badge, sort_order)
+VALUES
+  ('free', 'Free', 0, 'forever', 'Get started with the essentials', 'from-white/10 to-white/5', 'border-white/10', 'text-white/60',
+   '[{"text": "Stream unlimited songs", "icon": "Music"}, {"text": "Create up to 3 playlists", "icon": "Headphones"}, {"text": "Max 10 songs per playlist", "icon": "Radio"}, {"text": "Search & discover music", "icon": "Zap"}]',
+   NULL, 0),
+  ('premium', 'Premium', 100, '/month', 'The ultimate music experience', 'from-[#fa2d48]/20 to-[#af52de]/10', 'border-[#fa2d48]/30', 'text-[#fa2d48]',
+   '[{"text": "Everything in Free", "icon": "Check"}, {"text": "Unlimited playlists", "icon": "Star"}, {"text": "High-fidelity audio (320kbps)", "icon": "Headphones"}, {"text": "Offline downloads", "icon": "Download"}, {"text": "Ad-free experience", "icon": "Zap"}, {"text": "Lyrics & visualizer", "icon": "Sparkles"}]',
+   'MOST POPULAR', 1)
+ON CONFLICT (id) DO UPDATE SET
+  display_name = EXCLUDED.display_name,
+  price = EXCLUDED.price,
+  period = EXCLUDED.period,
+  description = EXCLUDED.description,
+  color = EXCLUDED.color,
+  border_color = EXCLUDED.border_color,
+  accent_color = EXCLUDED.accent_color,
+  features = EXCLUDED.features,
+  badge = EXCLUDED.badge,
+  sort_order = EXCLUDED.sort_order;
+
+-- ════════════════════════════════════════════════════════════════
+-- 3. USER ACTIVITY TABLE (time tracking)
 -- ════════════════════════════════════════════════════════════════
 
 CREATE TABLE IF NOT EXISTS public.user_activity (
@@ -68,31 +123,31 @@ CREATE TABLE IF NOT EXISTS public.user_activity (
 
 ALTER TABLE public.user_activity ENABLE ROW LEVEL SECURITY;
 
--- Users can see ONLY their own activity (for the tracker to upsert)
-CREATE POLICY "Users can view own activity" ON public.user_activity
-  FOR SELECT TO authenticated USING (auth.uid() = user_id);
-
--- Users can insert their own activity
-CREATE POLICY "Users can insert own activity" ON public.user_activity
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
-
--- Users can update their own activity
-CREATE POLICY "Users can update own activity" ON public.user_activity
-  FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
-
--- Allow admin to read all activity (service_role key from RPC)
-CREATE POLICY "Admin can read all activity" ON public.user_activity
-  FOR SELECT TO service_role USING (true);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can view own activity') THEN
+    CREATE POLICY "Users can view own activity" ON public.user_activity
+      FOR SELECT TO authenticated USING (auth.uid() = user_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can insert own activity') THEN
+    CREATE POLICY "Users can insert own activity" ON public.user_activity
+      FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Users can update own activity') THEN
+    CREATE POLICY "Users can update own activity" ON public.user_activity
+      FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  END IF;
+END $$;
 
 -- ════════════════════════════════════════════════════════════════
--- 4. ADMIN STATS RPC FUNCTION
+-- 4. ADMIN RPC FUNCTIONS
 -- ════════════════════════════════════════════════════════════════
 
 CREATE OR REPLACE FUNCTION public.get_admin_stats()
 RETURNS json
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = 'public', 'auth'
 AS $$
 DECLARE
   result json;
@@ -139,74 +194,51 @@ BEGIN
     'free_users', c.free_users,
     'total_playlists', ps.total_playlists,
     'total_songs', ps.total_songs,
--- ════════════════════════════════════════════════════════════════
--- 2. PLANS TABLE (plan definitions for display/admin)
--- ════════════════════════════════════════════════════════════════
-
-CREATE TABLE IF NOT EXISTS public.plans (
-  id TEXT PRIMARY KEY,
-  display_name TEXT NOT NULL,
-  price NUMERIC NOT NULL DEFAULT 0,
-  period TEXT NOT NULL DEFAULT '/month',
-  description TEXT DEFAULT '',
-  color TEXT NOT NULL DEFAULT 'from-white/10 to-white/5',
-  border_color TEXT NOT NULL DEFAULT 'border-white/10',
-  accent_color TEXT NOT NULL DEFAULT 'text-white/60',
-  features JSONB NOT NULL DEFAULT '[]',
-  badge TEXT DEFAULT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-
-ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Plans are publicly readable" ON public.plans
-  FOR SELECT TO anon, authenticated USING (true);
-
-INSERT INTO public.plans (id, display_name, price, period, description, color, border_color, accent_color, features, badge, sort_order)
-VALUES
-  ('free', 'Free', 0, 'forever', 'Get started with the essentials', 'from-white/10 to-white/5', 'border-white/10', 'text-white/60',
-   '[{"text": "Stream unlimited songs", "icon": "Music"}, {"text": "Create up to 3 playlists", "icon": "Headphones"}, {"text": "Max 10 songs per playlist", "icon": "Radio"}, {"text": "Search & discover music", "icon": "Zap"}]',
-   NULL, 0),
-  ('premium', 'Premium', 100, '/month', 'The ultimate music experience', 'from-[#fa2d48]/20 to-[#af52de]/10', 'border-[#fa2d48]/30', 'text-[#fa2d48]',
-   '[{"text": "Everything in Free", "icon": "Check"}, {"text": "Unlimited playlists", "icon": "Star"}, {"text": "High-fidelity audio (320kbps)", "icon": "Headphones"}, {"text": "Offline downloads", "icon": "Download"}, {"text": "Ad-free experience", "icon": "Zap"}, {"text": "Lyrics & visualizer", "icon": "Sparkles"}]',
-   'MOST POPULAR', 1)
-ON CONFLICT (id) DO UPDATE SET
-  display_name = EXCLUDED.display_name,
-  price = EXCLUDED.price,
-  period = EXCLUDED.period,
-  description = EXCLUDED.description,
-  color = EXCLUDED.color,
-  border_color = EXCLUDED.border_color,
-  accent_color = EXCLUDED.accent_color,
-  features = EXCLUDED.features,
-  badge = EXCLUDED.badge,
-  sort_order = EXCLUDED.sort_order;
-
--- ════════════════════════════════════════════════════════════════
--- 3. USER ACTIVITY TABLE (time tracking)
--- ════════════════════════════════════════════════════════════════
-      json_build_object(
-        'user_id', ud.user_id,
-        'email', ud.email,
-        'display_name', ud.display_name,
-        'plan', ud.plan,
-        'created_at', ud.created_at,
-        'last_sign_in_at', ud.last_sign_in_at,
-        'seconds_active', ud.seconds_active
-      ) ORDER BY ud.created_at DESC
+    'user_plan_details', (
+      SELECT json_agg(
+        json_build_object(
+          'user_id', ud.user_id,
+          'email', ud.email,
+          'display_name', ud.display_name,
+          'plan', ud.plan,
+          'created_at', ud.created_at,
+          'last_sign_in_at', ud.last_sign_in_at,
+          'seconds_active', ud.seconds_active
+        ) ORDER BY ud.created_at DESC
+      ) FROM user_data ud
     )
   ) INTO result
-  FROM user_data ud, counts c, playlist_stats ps
-  GROUP BY c.total_users, c.premium_users, c.free_users, ps.total_playlists, ps.total_songs;
+  FROM counts c, playlist_stats ps;
 
   RETURN result;
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.admin_update_user_plan(target_user_id UUID, new_plan TEXT)
+RETURNS json
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = 'public'
+AS $$
+BEGIN
+  IF new_plan NOT IN ('free', 'premium') THEN
+    RAISE EXCEPTION 'Invalid plan: %', new_plan;
+  END IF;
+
+  INSERT INTO public.user_plans (user_id, plan, updated_at)
+  VALUES (target_user_id, new_plan, now())
+  ON CONFLICT (user_id) 
+  DO UPDATE SET plan = EXCLUDED.plan, updated_at = now();
+
+  RETURN json_build_object('success', true, 'user_id', target_user_id, 'plan', new_plan);
+END;
+$$;
+
 -- ════════════════════════════════════════════════════════════════
--- 5. GRANT EXECUTE PERMISSIONS
+-- 5. GRANT PERMISSIONS
 -- ════════════════════════════════════════════════════════════════
 
 GRANT EXECUTE ON FUNCTION public.get_admin_stats TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_admin_stats TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_update_user_plan TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_user_plan TO service_role;

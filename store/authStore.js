@@ -2,27 +2,50 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '../lib/supabase';
 
+const formatAuthError = (err) => {
+  if (!err) return 'An unknown error occurred.';
+  const msg = err.message || err.error_description || String(err);
+  if (msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('fetch failed') || msg.toLowerCase().includes('networkerror')) {
+    return 'Unable to reach authentication server. Please check your internet connection and Supabase URL settings.';
+  }
+  if (msg.includes('Invalid login credentials')) {
+    return 'Invalid email or password. Please try again.';
+  }
+  if (msg.includes('Email not confirmed')) {
+    return 'Please confirm your email address before signing in.';
+  }
+  return msg;
+};
+
 const useAuthStore = create(
   persist(
     (set, get) => ({
       user: null,
       session: null,
       userPlan: 'free', // 'free' or 'premium'
-      planDetails: null, // plan config from DB (display_name, features, price, etc.)
+      planDetails: null, // plan config from DB
 
       // Sync session on load
       initialize: async () => {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          set({ session, user: session.user });
-          const premiumEmails = ['nickjohnpokharel13@gmail.com', 'prasannaaryal000@gmail.com', 'nickjohnpokharel18@gmail.com'];
-          if (premiumEmails.includes(session.user.email)) {
-            set({ userPlan: 'premium' });
-          } else {
-            await get().fetchUserPlan(session.user.id);
-            get().subscribeToPlanChanges(session.user.id);
+        try {
+          const { data: { session }, error } = await supabase.auth.getSession();
+          if (error) {
+            console.warn('[SunGeet Auth] Session error:', error.message);
+            return;
           }
-          get().fetchPlanDetails();
+          if (session) {
+            set({ session, user: session.user });
+            const premiumEmails = ['nickjohnpokharel13@gmail.com', 'prasannaaryal000@gmail.com', 'nickjohnpokharel18@gmail.com'];
+            if (premiumEmails.includes(session.user.email)) {
+              set({ userPlan: 'premium' });
+            } else {
+              await get().fetchUserPlan(session.user.id);
+              get().subscribeToPlanChanges(session.user.id);
+            }
+            get().fetchPlanDetails();
+          }
+        } catch (err) {
+          console.warn('[SunGeet Auth] Initialize network error:', err.message);
         }
       },
 
@@ -39,33 +62,37 @@ const useAuthStore = create(
       },
 
       subscribeToPlanChanges: (userId) => {
-        const { planSubscription } = get();
-        if (planSubscription) {
-          supabase.removeChannel(planSubscription);
-        }
+        try {
+          const { planSubscription } = get();
+          if (planSubscription) {
+            supabase.removeChannel(planSubscription);
+          }
 
-        console.log(`[SunGeet] Subscribing to realtime plan changes for: ${userId}`);
-        const channel = supabase
-          .channel(`public:user_plans:user_id=eq.${userId}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'user_plans',
-              filter: `user_id=eq.${userId}`,
-            },
-            (payload) => {
+          console.log(`[SunGeet] Subscribing to realtime plan changes for: ${userId}`);
+          const channel = supabase
+            .channel(`public:user_plans:user_id=eq.${userId}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'user_plans',
+                filter: `user_id=eq.${userId}`,
+              },
+              (payload) => {
                 console.log('[SunGeet] Realtime Update Received:', payload.new.plan);
                 set({ userPlan: payload.new.plan });
                 get().fetchPlanDetails();
               }
-          )
-          .subscribe((status) => {
-            console.log(`[SunGeet] Realtime Status for ${userId}:`, status);
-          });
+            )
+            .subscribe((status) => {
+              console.log(`[SunGeet] Realtime Status for ${userId}:`, status);
+            });
 
-        set({ planSubscription: channel });
+          set({ planSubscription: channel });
+        } catch (e) {
+          console.warn('[SunGeet] Realtime subscription failed:', e.message);
+        }
       },
 
       fetchPlanDetails: async () => {
@@ -103,7 +130,6 @@ const useAuthStore = create(
             console.warn(`[SunGeet] Plan fetch notice:`, error.message);
           }
 
-          // Admins/Whitelisted users are always premium
           const premiumEmails = ['nickjohnpokharel13@gmail.com', 'prasannaaryal000@gmail.com', 'nickjohnpokharel18@gmail.com'];
           if (premiumEmails.includes(get().user?.email)) {
             set({ userPlan: 'premium' });
@@ -142,7 +168,7 @@ const useAuthStore = create(
           get().fetchPlanDetails();
         } catch (err) {
           console.error("Error upgrading plan:", err.message);
-          throw err;
+          throw new Error(formatAuthError(err));
         }
       },
 
@@ -158,31 +184,39 @@ const useAuthStore = create(
           get().fetchPlanDetails();
         } catch (err) {
           console.error("Error downgrading plan:", err.message);
-          throw err;
+          throw new Error(formatAuthError(err));
         }
       },
 
       login: async (email, password) => {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        set({ session: data.session, user: data.user });
-        get().fetchUserPlan(data.user.id);
-        return data;
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          });
+          if (error) throw error;
+          set({ session: data.session, user: data.user });
+          get().fetchUserPlan(data.user.id);
+          return data;
+        } catch (err) {
+          throw new Error(formatAuthError(err));
+        }
       },
 
       signup: async (email, password, name) => {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: name }
-          }
-        });
-        if (error) throw error;
-        return data;
+        try {
+          const { data, error } = await supabase.auth.signUp({
+            email: email.trim(),
+            password,
+            options: {
+              data: { display_name: name }
+            }
+          });
+          if (error) throw error;
+          return data;
+        } catch (err) {
+          throw new Error(formatAuthError(err));
+        }
       },
 
       updateProfile: async (name) => {
@@ -195,25 +229,26 @@ const useAuthStore = create(
           return data;
         } catch (err) {
           console.error("Error updating profile:", err.message);
-          throw err;
+          throw new Error(formatAuthError(err));
         }
       },
 
       resetPassword: async (email) => {
         try {
-          const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
             redirectTo: `${window.location.origin}/reset-password`,
           });
           if (error) throw error;
         } catch (err) {
           console.error("Error resetting password:", err.message);
-          throw err;
+          throw new Error(formatAuthError(err));
         }
       },
 
       logout: async () => {
-        await supabase.auth.signOut();
-        // Clear music player state
+        try {
+          await supabase.auth.signOut();
+        } catch (e) {}
         const { clearStore } = (await import('./useStore')).default.getState();
         clearStore();
         set({ user: null, session: null, userPlan: 'free', planDetails: null });
@@ -228,7 +263,6 @@ const useAuthStore = create(
         planDetails: state.planDetails
       }),
       onRehydrateStorage: () => (state) => {
-        // After hydration, if we have a user, ensure we have a fresh plan and subscription
         if (state?.user) {
           state.fetchUserPlan(state.user.id);
           state.subscribeToPlanChanges(state.user.id);

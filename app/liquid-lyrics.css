@@ -1,0 +1,732 @@
+/* Liquid Lyrics UI System — adapted from https://github.com/NMWplays/Liquid-Lyrics */
+
+@property --line-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: -20;
+}
+
+@property --syl-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: -20;
+}
+
+@property --interlude-visibility {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --ll-card-col {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.liquid-lyrics-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: #090a0f;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  isolation: isolate;
+  container-type: inline-size;
+  --liquid-lyrics-accent: #fa2d48;
+  --liquid-lyrics-surface-backdrop: blur(32px) saturate(1.4);
+  --liquid-lyrics-surface-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --liquid-lyrics-rim-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --liquid-lyrics-song-card-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  --ll-font-scale: 1;
+  --ll-fade-top: 11%;
+  --ll-fade-bottom: 18%;
+  --ll-fill-bright: rgba(255, 255, 255, 1);
+  --ll-fill-dim: rgba(255, 255, 255, 0.28);
+  animation: ll-panel-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes ll-panel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Flowing Kawarp-inspired Animated Artwork Background */
+.liquid-lyrics-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #08090d;
+}
+
+.ll-bg-blob {
+  position: absolute;
+  width: 85vmax;
+  height: 85vmax;
+  background-size: cover;
+  background-position: center;
+  border-radius: 44%;
+  filter: blur(100px) saturate(1.85) brightness(0.55);
+  opacity: 0.72;
+  will-change: transform;
+}
+
+.ll-bg-blob-1 {
+  top: -28%;
+  left: -22%;
+  animation: ll-drift-1 26s ease-in-out infinite alternate;
+}
+
+.ll-bg-blob-2 {
+  bottom: -32%;
+  right: -20%;
+  filter: blur(115px) saturate(2.1) brightness(0.45);
+  opacity: 0.65;
+  animation: ll-drift-2 32s ease-in-out infinite alternate;
+}
+
+.ll-bg-blob-3 {
+  top: 15%;
+  right: 10%;
+  width: 65vmax;
+  height: 65vmax;
+  filter: blur(130px) saturate(1.7) brightness(0.38);
+  opacity: 0.52;
+  animation: ll-drift-3 22s ease-in-out infinite alternate;
+}
+
+.ll-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 30% 40%, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.62) 85%);
+}
+
+@keyframes ll-drift-1 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { transform: translate3d(10%, 8%, 0) rotate(32deg) scale(1.14); }
+}
+
+@keyframes ll-drift-2 {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
+  100% { transform: translate3d(-12%, -9%, 0) rotate(-36deg) scale(0.96); }
+}
+
+@keyframes ll-drift-3 {
+  0% { transform: translate3d(0, 0, 0) scale(0.95); }
+  100% { transform: translate3d(-8%, 10%, 0) scale(1.15); }
+}
+
+/* Header */
+.liquid-lyrics-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(20px, 3vw, 40px);
+  pointer-events: none;
+}
+
+.liquid-lyrics-header > * {
+  pointer-events: auto;
+}
+
+.liquid-lyrics-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.ll-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ll-header-btn {
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  -webkit-backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  box-shadow: var(--liquid-lyrics-rim-shadow);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 200ms ease, background 180ms ease, color 180ms ease;
+}
+
+.ll-header-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.ll-header-btn:active {
+  transform: scale(0.95);
+}
+
+.ll-header-btn.active {
+  color: #fff;
+  background: rgba(250, 45, 72, 0.32);
+  box-shadow: inset 0 0 0 1px rgba(250, 45, 72, 0.55);
+}
+
+/* Main Split View */
+.liquid-lyrics-view {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  --ll-card-w: clamp(220px, min(26cqw, calc(100vh - 280px)), 356px);
+  --ll-card-col: var(--ll-card-w);
+  --ll-lyrics-col: calc(620px * var(--ll-font-scale, 1) + 84px);
+  grid-template-columns: var(--ll-card-col) minmax(260px, 1fr);
+  align-items: center;
+  justify-content: center;
+  --ll-gap: clamp(36px, 5cqw, 100px);
+  gap: var(--ll-gap);
+  padding: 82px clamp(24px, 4cqw, 96px) 84px;
+  max-width: 1500px;
+}
+
+@media (max-width: 900px) {
+  .liquid-lyrics-view {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 18px;
+    padding: 76px 16px 86px;
+  }
+}
+
+/* Song Card (Left Pane) */
+.liquid-lyrics-song-card {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  min-width: 0;
+  width: var(--ll-card-w, 320px);
+  max-height: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 22px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  -webkit-backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  box-shadow: var(--liquid-lyrics-song-card-shadow);
+  animation: ll-song-card-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.liquid-lyrics-song-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: var(--liquid-lyrics-rim-shadow);
+  border-radius: inherit;
+}
+
+@keyframes ll-song-card-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (max-width: 900px) {
+  .liquid-lyrics-song-card {
+    width: 100%;
+    max-width: 440px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px;
+    gap: 12px;
+  }
+}
+
+.ll-song-card-cover-wrap {
+  width: 100%;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 900px) {
+  .ll-song-card-cover-wrap {
+    width: 68px;
+    height: 68px;
+    border-radius: 12px;
+  }
+}
+
+.ll-song-card-cover {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.ll-song-card-controls {
+  --ll-card-btn: clamp(28px, 15cqw, 38px);
+  height: 54px;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  gap: clamp(0px, 1cqw, 4px);
+  padding: 12px clamp(6px, 5cqw, 16px) 0;
+}
+
+@media (max-width: 900px) {
+  .ll-song-card-controls {
+    display: none;
+  }
+}
+
+.ll-song-card-btn,
+.ll-control-btn {
+  width: var(--ll-card-btn, 36px);
+  height: var(--ll-card-btn, 36px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.74);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    transform 260ms cubic-bezier(0.3, 2, 0.32, 1),
+    color 180ms ease,
+    background 200ms ease;
+}
+
+.ll-song-card-btn:hover,
+.ll-control-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  transform: translate3d(0, -1px, 0) scale(1.06);
+}
+
+.ll-song-card-btn:active,
+.ll-control-btn:active {
+  transform: scale(0.94);
+}
+
+.ll-song-card-btn.active,
+.ll-control-btn.active {
+  color: var(--liquid-lyrics-accent);
+}
+
+/* Song Card Progress Bar */
+.ll-song-card-progress {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px clamp(10px, 6cqw, 20px) 8px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .ll-song-card-progress {
+    padding: 4px 4px 2px;
+  }
+}
+
+.ll-card-time {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+}
+
+.ll-card-time.right {
+  text-align: right;
+}
+
+.ll-card-progress-track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ll-card-progress-bg {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: height 150ms ease;
+}
+
+.ll-card-progress-track:hover .ll-card-progress-bg,
+.ll-card-progress-track.ll-previewing .ll-card-progress-bg {
+  height: 6px;
+}
+
+.ll-card-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.94);
+  will-change: width;
+}
+
+.ll-card-progress-thumb {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, -50%, 0) scale(0.62);
+  transition: opacity 120ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ll-card-preview-time {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 4px);
+  min-width: 42px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.96);
+  background: rgba(16, 18, 24, 0.85);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--liquid-lyrics-rim-shadow);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-50%, 4px, 0) scale(0.95);
+  transition: opacity 130ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ll-card-progress-track:hover .ll-card-progress-thumb,
+.ll-card-progress-track.ll-previewing .ll-card-progress-thumb {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+.ll-card-progress-track:hover .ll-card-preview-time,
+.ll-card-progress-track.ll-previewing .ll-card-preview-time {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+.ll-song-card-info {
+  padding: 6px 18px 18px;
+  flex: 0 0 auto;
+  text-align: center;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .ll-song-card-info {
+    flex: 1;
+    padding: 0;
+    text-align: left;
+  }
+}
+
+.ll-song-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ll-song-card-artist {
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lyrics Scroll Container (Right Pane) */
+.liquid-lyrics-content {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ll-lyrics-col, 740px);
+  justify-self: center;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22vh 36px 28vh;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  overflow-anchor: none;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black var(--ll-fade-top, 11%),
+    black calc(100% - var(--ll-fade-bottom, 18%)),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black var(--ll-fade-top, 11%),
+    black calc(100% - var(--ll-fade-bottom, 18%)),
+    transparent 100%
+  );
+}
+
+.liquid-lyrics-content::-webkit-scrollbar {
+  width: 5px;
+}
+
+.liquid-lyrics-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+@media (max-width: 900px) {
+  .liquid-lyrics-content {
+    padding: 10vh 14px 22vh;
+  }
+}
+
+/* Lyric Lines */
+.liquid-lyrics-line {
+  width: 100%;
+  max-width: 820px;
+  margin: 4px 0;
+  padding: 9px 12px;
+  position: relative;
+  border: 0;
+  background-color: transparent;
+  appearance: none;
+  cursor: pointer;
+  color: transparent;
+  font-family: inherit;
+  --ll-line-size: clamp(22px, 2.6vw, 34px);
+  font-size: calc(var(--ll-line-size) * var(--ll-font-scale, 1));
+  font-weight: 800;
+  line-height: 1.24;
+  text-align: center;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  opacity: 0.3;
+  transform: translate3d(0, 0, 0) scale(0.955);
+  transform-origin: center;
+  filter: blur(0.6px);
+  transition:
+    opacity 500ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 600ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 540ms cubic-bezier(0.16, 1, 0.3, 1);
+  --line-progress: -20;
+  background-image: linear-gradient(
+    to bottom,
+    var(--ll-fill-bright, #fff) calc(var(--line-progress) * 1%),
+    var(--ll-fill-dim, rgba(255, 255, 255, 0.34)) calc((var(--line-progress) * 1%) + 22%),
+    var(--ll-fill-dim, rgba(255, 255, 255, 0.34)) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.liquid-lyrics-line:hover:not(.liquid-lyrics-static) {
+  opacity: 0.68;
+  filter: blur(0);
+}
+
+.liquid-lyrics-line.active {
+  opacity: 1;
+  filter: blur(0)
+    saturate(1.12)
+    drop-shadow(0 0 10px rgba(255, 255, 255, 0.34))
+    drop-shadow(0 0 28px rgba(151, 208, 185, 0.22));
+  transform: translate3d(0, -2px, 0) scale(1.07);
+}
+
+.liquid-lyrics-line.past {
+  --line-progress: 100;
+  opacity: 0.24;
+  filter: blur(0.8px);
+}
+
+.liquid-lyrics-line.future {
+  --line-progress: -20;
+}
+
+.liquid-lyrics-line.liquid-lyrics-static {
+  cursor: default;
+  opacity: 0.88;
+  filter: none;
+  transform: none;
+  --line-progress: 100;
+  font-size: clamp(19px, 2.1vw, 26px);
+  line-height: 1.45;
+}
+
+/* Interlude Dots */
+.liquid-lyrics-interlude {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 44px;
+  margin: 8px 0;
+  cursor: pointer;
+  opacity: 0.32;
+  transition: opacity 360ms ease, transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.liquid-lyrics-interlude.active {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.ll-interlude-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.26) 62%);
+  opacity: 0.45;
+  transform: translateY(0) scale(0.9);
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 320ms ease, box-shadow 320ms ease;
+}
+
+.ll-interlude-dot.lit {
+  opacity: 1;
+  transform: translateY(-4px) scale(1.1);
+  background: radial-gradient(circle at 35% 28%, #fff, rgba(255, 255, 255, 0.82) 60%);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.48), 0 0 26px rgba(151, 208, 185, 0.25);
+}
+
+/* Bottom Floating Control Pill */
+.liquid-lyrics-control-pill {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  bottom: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 52px;
+  padding: 8px 12px;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(18, 20, 26, 0.56);
+  backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  -webkit-backdrop-filter: var(--liquid-lyrics-surface-backdrop);
+  box-shadow: var(--liquid-lyrics-surface-shadow);
+  transform: translate3d(-50%, 0, 0);
+  transition: opacity 260ms ease, transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ll-pill-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+}
+
+.ll-sync-pill {
+  padding: 0 12px;
+  width: auto !important;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(250, 45, 72, 0.35);
+}
+
+/* Loading Skeleton */
+.ll-skeleton-wrap {
+  width: 100%;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 40px 0;
+}
+
+.ll-skeleton-line {
+  height: 30px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  background-size: 200% 100%;
+  animation: ll-shimmer 1.6s infinite linear;
+}
+
+@keyframes ll-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

@@ -4,90 +4,131 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-// Helper to resolve the yt-dlp binary path dynamically based on OS
-function getYtDlpPath() {
-  const isWin = process.platform === 'win32';
-  const binaryName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
-  return path.join(process.cwd(), 'node_modules', 'youtube-dl-exec', 'bin', binaryName);
+// High performance in-memory stream cache
+const streamCache = new Map();
+const CACHE_TTL = 30 * 60 * 1000; // 30 minutes TTL for stream URLs
+
+function getCachedStream(videoId) {
+  const cached = streamCache.get(videoId);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+  streamCache.delete(videoId);
+  return null;
+}
+
+function setCachedStream(videoId, data) {
+  if (streamCache.size > 500) {
+    const oldest = streamCache.keys().next().value;
+    streamCache.delete(oldest);
+  }
+  streamCache.set(videoId, { data, timestamp: Date.now() });
+}
+
+// Innertube Singleton
+let innertubePromise = null;
+async function getInnertube() {
+  if (!innertubePromise) {
+    innertubePromise = (async () => {
+      const { Innertube } = await import('youtubei.js');
+      return await Innertube.create({ lang: 'en', location: 'US', retrieve_player: false });
+    })();
+  }
+  return innertubePromise;
 }
 
 /**
- * GET /api/stream?q=<videoId>
- * Returns the best audio-only stream URL for a YouTube video.
+ * GET /api/stream?q=<videoId> or ?id=<videoId>
+ * High-speed, unthrottled stream extraction pipeline.
  */
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  const videoId = searchParams.get('q');
+  const videoId = searchParams.get('q') || searchParams.get('id');
 
   if (!videoId) {
-    return NextResponse.json({ error: 'videoId (q) query param required' }, { status: 400 });
+    return NextResponse.json({ error: 'videoId (q or id) query param required' }, { status: 400 });
   }
 
+  // 1. Instant Cache Hit (< 1ms)
+  const cached = getCachedStream(videoId);
+  if (cached) {
+    return NextResponse.json(cached);
+  }
+
+  const isWin = process.platform === 'win32';
+  const binaryName = isWin ? 'yt-dlp.exe' : 'yt-dlp';
+  const binPath = path.join(process.cwd(), 'node_modules', 'youtube-dl-exec', 'bin', binaryName);
   const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-  // Strategy 1: @distube/ytdl-core (Pure JS, very robust, deciphering is fully supported client-side)
-  try {
-    const ytdl = await import('@distube/ytdl-core');
-    const info = await ytdl.default.getInfo(videoId);
-    const audioFormats = ytdl.default.filterFormats(info.formats, 'audioonly');
+  // 2. Fast Strategy A: Direct yt-dlp -g (returns pure audio-only m4a) with android_music fallback
+  const attempts = [
+    ['--no-playlist', '--no-warnings', '--no-update', '--no-check-certificates', '-g', '-f', 'bestaudio[ext=m4a]/bestaudio/best', videoUrl],
+    ['--no-playlist', '--no-warnings', '--no-update', '--no-check-certificates', '--extractor-args', 'youtube:player_client=android_music,android,web', '-g', '-f', 'bestaudio[ext=m4a]/bestaudio/best', videoUrl],
+  ];
 
-    if (audioFormats.length > 0) {
-      // Find m4a container format or get the highest audio format
-      const chosen = audioFormats.find(f => f.container === 'm4a') || audioFormats[0];
-      return NextResponse.json({
-        videoId,
-        audioUrl: chosen.url,
-        chosen: {
-          url: chosen.url,
-          mimeType: chosen.mimeType || `audio/${chosen.container || 'mp4'}`,
-          bitrate: chosen.audioBitrate || chosen.bitrate,
-        },
-        durationSeconds: parseInt(info.videoDetails.lengthSeconds) || 0,
+  for (const args of attempts) {
+    try {
+      const stdout = execFileSync(binPath, args, {
+        timeout: 10000,
+        encoding: 'utf-8',
       });
+
+      const url = stdout.trim().split('\n')[0];
+      if (url && url.startsWith('http')) {
+        const result = {
+          videoId,
+          audioUrl: url,
+          proxyUrl: `/api/stream-proxy?url=${encodeURIComponent(url)}&id=${videoId}`,
+          chosen: { url, mimeType: 'audio/mp4', bitrate: 160 },
+          durationSeconds: 0,
+        };
+        setCachedStream(videoId, result);
+        return NextResponse.json(result);
+      }
+    } catch (err) {
+      console.warn('[stream] Fast yt-dlp extraction notice:', err.message);
     }
-    console.warn('[stream] @distube/ytdl-core returned no audio formats for', videoId);
-  } catch (err) {
-    console.error('[stream] @distube/ytdl-core failed:', err.message);
   }
 
-  // Strategy 2: youtubei.js getInfo (using full getInfo to decrypt signature ciphers)
+  // 3. Strategy B: Innertube decryption fallback
   try {
-    const { Innertube } = await import('youtubei.js');
-    const yt = await Innertube.create({ lang: 'en', location: 'US' });
+    const yt = await getInnertube();
     const info = await yt.getInfo(videoId);
-    
-    // Choose format decrypts the signature cipher and returns a playable URL
     const chosen = info.chooseFormat({ type: 'audio', quality: 'best' });
 
     if (chosen && chosen.url) {
-      return NextResponse.json({
+      const result = {
         videoId,
         audioUrl: chosen.url,
+        proxyUrl: `/api/stream-proxy?url=${encodeURIComponent(chosen.url)}&id=${videoId}`,
         chosen: {
           url: chosen.url,
-          mimeType: chosen.mime_type,
-          bitrate: chosen.bitrate,
+          mimeType: chosen.mime_type || 'audio/mp4',
+          bitrate: chosen.bitrate || 128,
         },
         durationSeconds: info.basic_info?.duration || 0,
-      });
+      };
+      setCachedStream(videoId, result);
+      return NextResponse.json(result);
     }
-    console.warn('[stream] youtubei.js chosen format has no URL for', videoId);
   } catch (err) {
-    console.error('[stream] youtubei.js failed:', err.message);
+    console.warn('[stream] Innertube extraction notice:', err.message);
   }
 
-  // Strategy 3: yt-dlp binary spawn (working in localhost but fallback config for deployment platform check)
+  // 4. Strategy C: Full yt-dlp dump-json fallback
   try {
-    const binPath = getYtDlpPath();
     const stdout = execFileSync(binPath, [
-      '--dump-json',
-      '--no-check-certificates',
+      '--no-playlist',
       '--no-warnings',
-      '--prefer-free-formats',
+      '--no-update',
+      '--no-check-certificates',
+      '--extractor-args', 'youtube:player_client=android_music,android,web',
+      '--dump-json',
       videoUrl,
     ], {
-      timeout: 30000,
+      timeout: 15000,
       maxBuffer: 10 * 1024 * 1024,
       encoding: 'utf-8',
     });
@@ -100,51 +141,26 @@ export async function GET(request) {
 
     if (audioFormats.length > 0) {
       const chosen = audioFormats.find(f => f.ext === 'm4a') || audioFormats[0];
-      return NextResponse.json({
+      const result = {
         videoId,
         audioUrl: chosen.url,
+        proxyUrl: `/api/stream-proxy?url=${encodeURIComponent(chosen.url)}&id=${videoId}`,
         chosen: {
           url: chosen.url,
           mimeType: `audio/${chosen.ext || 'mp4'}`,
           bitrate: chosen.abr || chosen.tbr,
         },
-        durationSeconds: output.duration,
-      });
-    }
-    console.warn('[stream] yt-dlp returned no audio formats for', videoId);
-  } catch (err) {
-    console.error('[stream] yt-dlp failed:', err.message);
-  }
-
-  // Strategy 4: yt-dlp get-url format extraction
-  try {
-    const binPath = getYtDlpPath();
-    const stdout = execFileSync(binPath, [
-      '-f', 'bestaudio[ext=m4a]/bestaudio',
-      '--get-url',
-      '--no-check-certificates',
-      '--no-warnings',
-      videoUrl,
-    ], {
-      timeout: 30000,
-      encoding: 'utf-8',
-    });
-
-    const url = stdout.trim();
-    if (url && url.startsWith('http')) {
-      return NextResponse.json({
-        videoId,
-        audioUrl: url,
-        chosen: { url, mimeType: 'audio/mp4', bitrate: 128 },
-        durationSeconds: 0,
-      });
+        durationSeconds: output.duration || 0,
+      };
+      setCachedStream(videoId, result);
+      return NextResponse.json(result);
     }
   } catch (err) {
-    console.error('[stream] yt-dlp get-url failed:', err.message);
+    console.error('[stream] Full dump-json failed:', err.message);
   }
 
   return NextResponse.json(
-    { error: 'All stream extraction methods failed for this video' },
+    { error: 'All stream extraction methods failed for this video.' },
     { status: 500 }
   );
 }

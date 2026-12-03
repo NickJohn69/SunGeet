@@ -16,6 +16,40 @@ async function getYT() {
   return yt;
 }
 
+/**
+ * Searches using YouTube Data API v3 if API key is provided
+ */
+async function searchWithYouTubeAPI(query, apiKey, type = 'video') {
+  const searchType = type === 'artist' ? 'channel' : 'video';
+  const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=25&q=${encodeURIComponent(query)}&type=${searchType}&key=${apiKey}`;
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`YouTube API error status: ${res.status}`);
+  }
+
+  const data = await res.json();
+  const items = data.items || [];
+
+  if (type === 'artist') {
+    return items.map(item => ({
+      id: item.id.channelId,
+      name: item.snippet.title,
+      thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.default?.url || '',
+      subscribers: 'Artist',
+    }));
+  }
+
+  return items.map(item => ({
+    id: item.id.videoId,
+    title: item.snippet.title,
+    thumbnail: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${item.id.videoId}/hqdefault.jpg`,
+    duration: '3:30',
+    durationSeconds: 210,
+    author: item.snippet.channelTitle || 'Artist',
+  })).filter(v => v.id);
+}
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const q = searchParams.get('q');
@@ -25,13 +59,27 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Query is required' }, { status: 400 });
   }
 
+  const apiKey = process.env.YOUTUBE_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
+
+  // Try YouTube Data API v3 first if API key is set
+  if (apiKey) {
+    try {
+      const results = await searchWithYouTubeAPI(q, apiKey, type);
+      if (results && results.length > 0) {
+        return NextResponse.json(results);
+      }
+    } catch (err) {
+      console.warn('[Search] YouTube Data API failed, falling back to Innertube:', err.message);
+    }
+  }
+
+  // Fallback to Innertube
   try {
     const youtube = await getYT();
 
     // Artist Search (Channels)
     if (type === 'artist') {
       const results = await youtube.search(q, { type: 'channel' });
-      // Filter for Official Artist Channels or Verified Channels
       const channels = (results.channels || [])
         .filter(c => {
           const badges = c.author?.badges || [];
@@ -44,21 +92,15 @@ export async function GET(request) {
         })
         .map(c => {
           let thumbnail = '';
-          
-          // Try multiple paths to find the thumbnail
           const thumbs = c.author?.thumbnails || c.thumbnails || (c.thumbnail?.thumbnails) || [];
-          
           if (thumbs && thumbs.length > 0) {
             thumbnail = thumbs[thumbs.length - 1].url || thumbs[0].url;
           } else if (c.thumbnail?.url) {
             thumbnail = c.thumbnail.url;
           }
-          
-          // Ensure protocol
           if (thumbnail && thumbnail.startsWith('//')) {
             thumbnail = `https:${thumbnail}`;
           }
-          
           return {
             id: c.id,
             name: c.author?.name || c.title?.text || 'Unknown Artist',
@@ -67,7 +109,6 @@ export async function GET(request) {
           };
         });
       
-      // If filtering is too strict, return the top result regardless of badges
       if (channels.length === 0 && results.channels?.length > 0) {
          const top = results.channels[0];
          let thumbnail = '';

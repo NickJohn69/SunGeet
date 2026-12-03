@@ -1,7 +1,7 @@
 'use client';
 import { supabase } from '../lib/supabase';
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Mic2, Maximize2, Repeat, Shuffle, ListPlus, X, Plus } from 'lucide-react';
+import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
+import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Mic2, Maximize2, Repeat, Shuffle, ListPlus, X, Plus, Loader2, AlertCircle } from 'lucide-react';
 import useStore from '../store/useStore';
 
 const formatTime = (time) => {
@@ -11,31 +11,11 @@ const formatTime = (time) => {
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
 };
 
-// ── Desktop: YouTube IFrame player ──────────────────────────────
-let ytApiReady = false;
-let ytApiPromise = null;
-
-function loadYTApi() {
-  if (ytApiReady) return Promise.resolve();
-  if (ytApiPromise) return ytApiPromise;
-  ytApiPromise = new Promise((resolve) => {
-    if (typeof window === 'undefined') return;
-    if (window.YT && window.YT.Player) { ytApiReady = true; resolve(); return; }
-    const prevCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { ytApiReady = true; if (prevCallback) prevCallback(); resolve(); };
-    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      document.head.appendChild(tag);
-    }
-  });
-  return ytApiPromise;
-}
-
 // ── Shared UI ──────────────────────────────────────────────────
 function PlayerBar({ 
   currentSong, 
   isPlaying, 
+  isLoadingSong,
   progress, 
   duration, 
   isSidebarOpen, 
@@ -48,31 +28,58 @@ function PlayerBar({
   shuffle, 
   repeat, 
   onListAdd, 
-  onSeekStart,
-  onSeekChange,
-  onSeekEnd, 
+  onSeekToTime,
+  onScrubPreview,
+  onScrubEnd,
   volume, 
   onVolumeChange, 
   onToggleMute, 
   children 
 }) {
+  const computeTimeFromPointer = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    return ratio * (duration > 0 ? duration : 100);
+  };
+
+  const handleTrackPointerDown = (e) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const t = computeTimeFromPointer(e);
+    onScrubPreview(t);
+  };
+
+  const handleTrackPointerMove = (e) => {
+    if (e.buttons === 0 && e.pointerType === 'mouse') return;
+    const t = computeTimeFromPointer(e);
+    onScrubPreview(t);
+  };
+
+  const handleTrackPointerUp = (e) => {
+    const t = computeTimeFromPointer(e);
+    onScrubEnd(t);
+  };
+
+  const pct = Math.max(0, Math.min(100, (progress / (duration > 0 ? duration : 1)) * 100));
+
   return (
-    <div className={`fixed bottom-0 right-0 z-50 bg-[#1c1c1e]/90 backdrop-blur-2xl border-t border-white/5 px-6 py-3 select-none pointer-events-auto shadow-[0_-10px_40px_rgba(0,0,0,0.5)] transition-all duration-500 
+    <div className={`fixed bottom-0 right-0 z-50 bg-[#1c1c1e]/95 backdrop-blur-2xl border-t border-white/5 px-6 py-3 select-none pointer-events-auto shadow-[0_-10px_40px_rgba(0,0,0,0.5)] transition-all duration-500 
       ${isSidebarOpen ? 'left-0 lg:left-64' : 'left-0 lg:left-20'}`}>
-      <div className="absolute top-0 left-0 right-0 h-0.5 bg-white/10 lg:hidden overflow-hidden">
-        <div className="h-full bg-[#fa2d48] transition-all" style={{ width: `${(progress/(duration||1))*100}%` }} />
-        <input 
-          type="range" 
-          min="0" 
-          max={duration || 100} 
-          value={progress} 
-          onMouseDown={onSeekStart}
-          onTouchStart={onSeekStart}
-          onChange={onSeekChange}
-          onMouseUp={onSeekEnd}
-          onTouchEnd={onSeekEnd}
-          className="absolute inset-0 w-full opacity-0 cursor-pointer z-10" 
-        />
+      <div
+        onPointerDown={handleTrackPointerDown}
+        onPointerMove={handleTrackPointerMove}
+        onPointerUp={handleTrackPointerUp}
+        role="slider"
+        aria-label="Seek timeline"
+        aria-valuemin={0}
+        aria-valuemax={duration > 0 ? duration : 100}
+        aria-valuenow={progress}
+        className="absolute -top-1.5 left-0 right-0 h-3 flex items-center lg:hidden cursor-pointer touch-none"
+      >
+        <div className="w-full h-0.5 bg-white/10 overflow-hidden pointer-events-none">
+          <div className="h-full bg-[#fa2d48]" style={{ width: `${pct}%` }} />
+        </div>
       </div>
       <div className="max-w-[1800px] mx-auto grid grid-cols-2 lg:grid-cols-3 items-center gap-4 h-full relative">
         <div onClick={onToggleLyrics} className="flex items-center gap-3 min-w-0 cursor-pointer group/info">
@@ -85,14 +92,26 @@ function PlayerBar({
             <p className="text-[10px] lg:text-[12px] font-bold text-white/40 truncate tracking-wide">{currentSong.author}</p>
           </div>
         </div>
+
         <div className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-5 lg:gap-8">
             <button onClick={onShuffle} className={`hidden lg:block transition-colors ${shuffle ? 'text-[#fa2d48]' : 'text-white/30 hover:text-white'}`}><Shuffle size={16} /></button>
             <div className="flex items-center gap-4 lg:gap-7">
               <button onClick={onPrev} className="hidden lg:block text-white/40 hover:text-white transition-all transform active:scale-90"><SkipBack size={24} fill="currentColor" /></button>
-              <button onClick={onPlayPause} className="w-10 h-10 lg:w-12 lg:h-12 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-all border border-white/5 rounded-full bg-white/5">
-                {isPlaying ? <Pause size={28} fill="white" /> : <Play size={28} fill="white" className="ml-1" />}
+              
+              <button 
+                onClick={onPlayPause} 
+                className="w-10 h-10 lg:w-12 lg:h-12 flex items-center justify-center text-white hover:scale-110 active:scale-95 transition-all border border-white/5 rounded-full bg-white/10 hover:bg-white/20 relative"
+              >
+                {isLoadingSong ? (
+                  <Loader2 size={24} className="animate-spin text-[#fa2d48]" />
+                ) : isPlaying ? (
+                  <Pause size={26} fill="white" />
+                ) : (
+                  <Play size={26} fill="white" className="ml-1" />
+                )}
               </button>
+
               <button onClick={onNext} className="text-white/40 hover:text-white transition-all transform active:scale-90"><SkipForward size={24} fill="currentColor" /></button>
             </div>
             <button onClick={onRepeat} className={`hidden lg:block transition-colors relative ${repeat !== 'none' ? 'text-[#fa2d48]' : 'text-white/30 hover:text-white'}`}>
@@ -100,28 +119,37 @@ function PlayerBar({
               {repeat === 'one' && <span className="absolute -top-1 -right-1 text-[8px] font-bold">1</span>}
             </button>
           </div>
+
           <div className="hidden lg:flex items-center gap-3 w-full max-w-md">
             <span className="text-[10px] font-bold text-white/20 w-8 text-right tabular-nums">{formatTime(progress)}</span>
-            <div className="relative flex-1 h-1 flex items-center group/scrub">
-              <input 
-                type="range" 
-                min="0" 
-                max={duration || 100} 
-                value={progress} 
-                onMouseDown={onSeekStart}
-                onTouchStart={onSeekStart}
-                onChange={onSeekChange}
-                onMouseUp={onSeekEnd}
-                onTouchEnd={onSeekEnd}
-                className="absolute inset-0 w-full opacity-0 cursor-pointer z-10" 
-              />
-              <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                <div className="h-full bg-white group-hover/scrub:bg-[#fa2d48] transition-colors" style={{ width: `${(progress/(duration||1))*100}%` }} />
+            <div
+              onPointerDown={handleTrackPointerDown}
+              onPointerMove={handleTrackPointerMove}
+              onPointerUp={handleTrackPointerUp}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight') onSeekToTime(progress + 5);
+                if (e.key === 'ArrowLeft') onSeekToTime(progress - 5);
+              }}
+              tabIndex={0}
+              role="slider"
+              aria-label="Seek timeline"
+              aria-valuemin={0}
+              aria-valuemax={duration > 0 ? duration : 100}
+              aria-valuenow={progress}
+              className="relative flex-1 h-5 flex items-center group/scrub cursor-pointer touch-none outline-none"
+            >
+              <div className="w-full h-1 group-hover/scrub:h-1.5 bg-white/10 rounded-full overflow-hidden transition-all pointer-events-none">
+                <div className="h-full bg-white group-hover/scrub:bg-[#fa2d48] transition-colors" style={{ width: `${pct}%` }} />
               </div>
+              <div
+                className="absolute w-3 h-3 rounded-full bg-white shadow opacity-0 group-hover/scrub:opacity-100 transition-opacity pointer-events-none"
+                style={{ left: `calc(${pct}% - 6px)` }}
+              />
             </div>
             <span className="text-[10px] font-bold text-white/20 w-8 tabular-nums">{formatTime(duration)}</span>
           </div>
         </div>
+
         <div className="flex items-center justify-end gap-2 lg:gap-6 pr-2">
           <button onClick={onListAdd} className="text-white/40 hover:text-[#fa2d48] transition-all"><ListPlus size={20} /></button>
           <button onClick={onToggleLyrics} className={`transition-all ${false ? 'text-[#fa2d48]' : 'text-white/40 hover:text-white'}`}><Mic2 size={20} /></button>
@@ -141,57 +169,74 @@ function PlayerBar({
   );
 }
 
-// ── Native HTML5 Audio Player (Using YT Proxy) ─────────────────
+// Shared persistent HTMLAudioElement so user-gesture directPlay works before PlayerBar mounts
+let sharedAudioInstance = null;
+let directPlaySongId = null;
+
+function getSharedAudio() {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioInstance) {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
+    audio.setAttribute('x-webkit-airplay', 'allow');
+    sharedAudioInstance = audio;
+  }
+  return sharedAudioInstance;
+}
+
+// ── Native HTML5 Audio Player with Full Background Playback ─────────────
 function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolume, playNext, playPrev, isSidebarOpen, isLyricsMode, toggleLyricsMode, toggleShuffle, shuffle, toggleRepeat, repeat, userPlaylists, addSongToPlaylist }) {
   const [localAddingToPlaylist, setLocalAddingToPlaylist] = useState(null);
   const audioRef = useRef(null);
+  const wakeLockRef = useRef(null);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const [isLoadingSong, setIsLoadingSong] = useState(false);
+
   const currentSongIdRef = useRef(null);
   const isPlayingRef = useRef(false);
-
-  // Smooth scrubbing state and refs to bypass closures
-  const [isScrubbing, setIsScrubbing] = useState(false);
-  const [scrubValue, setScrubValue] = useState(0);
   const isScrubbingRef = useRef(false);
+  const scrubValueRef = useRef(0);
+  const pendingSeekRef = useRef(null);
+  const errorRetryCountRef = useRef(0);
+  const durationRef = useRef(0);
   const prevVolumeRef = useRef(1);
 
-  useEffect(() => { setMounted(true); }, []);
-  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubValue, setScrubValue] = useState(0);
 
-  // Keep track of non-mute volume for toggle-mute fallback
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+  useEffect(() => { durationRef.current = duration; }, [duration]);
+
   useEffect(() => {
-    if (volume > 0) {
-      prevVolumeRef.current = volume;
-    }
+    if (volume > 0) prevVolumeRef.current = volume;
   }, [volume]);
 
-  // Audio element initialization
+  // Audio initialization & lifecycle events
   useEffect(() => {
     if (!mounted) return;
     if (!audioRef.current) {
-      const audio = new Audio();
-      audio.crossOrigin = 'anonymous';
-      audio.preload = 'auto';
-      audio.setAttribute('playsinline', '');
-      audio.setAttribute('webkit-playsinline', '');
-      audioRef.current = audio;
+      audioRef.current = getSharedAudio();
     }
 
     const audio = audioRef.current;
+    if (!audio) return;
 
     const onTimeUpdate = () => {
       const currentTime = audio.currentTime || 0;
-      const dur = audio.duration || 0;
+      const dur = audio.duration;
       
-      // Update normal progress only when NOT scrubbing
-      if (!isScrubbingRef.current) {
+      if (!isScrubbingRef.current && !audio.seeking) {
         setProgress(currentTime);
       }
-      if (dur > 0) setDuration(dur);
+      if (Number.isFinite(dur) && dur > 0 && (!durationRef.current || Math.abs(durationRef.current - dur) > 1)) {
+        setDuration(dur);
+      }
 
-      if ('mediaSession' in navigator && dur > 0) {
+      if ('mediaSession' in navigator && Number.isFinite(dur) && dur > 0) {
         try {
           navigator.mediaSession.setPositionState({
             duration: dur,
@@ -200,15 +245,18 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
           });
         } catch (e) {}
       }
-      window.dispatchEvent(new CustomEvent('playerTimeUpdate', { detail: { currentTime, duration: dur } }));
+      window.dispatchEvent(new CustomEvent('playerTimeUpdate', { detail: { currentTime, duration: Number.isFinite(dur) ? dur : 0 } }));
     };
 
     const onEnded = () => {
-      const audio = audioRef.current;
-      // Safety check: Don't skip if the song hasn't actually played for at least 2 seconds
-      // This prevents "ghost" ended events on stream resets
-      if (audio && audio.currentTime < 2) {
-        console.warn('Ended event fired prematurely (skipping skip)');
+      const dur = audio?.duration || 0;
+      const cur = audio?.currentTime || 0;
+
+      // Only advance track if actually finished (not prematurely dropped)
+      if (Number.isFinite(dur) && dur > 0 && cur < dur - 3) {
+        console.warn('[Player] Ended fired early, seeking & resuming stream...');
+        audio.currentTime = cur;
+        audio.play().catch(() => {});
         return;
       }
 
@@ -221,161 +269,213 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
       }
     };
 
+    const applyPendingSeek = () => {
+      if (pendingSeekRef.current !== null && audio.readyState >= 1) {
+        const target = pendingSeekRef.current;
+        pendingSeekRef.current = null;
+        try {
+          audio.currentTime = target;
+          setProgress(target);
+        } catch (e) {}
+      }
+    };
+
     const onLoadedMetadata = () => {
-      const dur = audio.duration || 0;
-      if (dur > 0) setDuration(dur);
+      const dur = audio.duration;
+      if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+      applyPendingSeek();
+      setIsLoadingSong(false);
+    };
+
+    const onCanPlay = () => {
+      setIsLoadingSong(false);
+      applyPendingSeek();
+      if (isPlayingRef.current && audio.paused) {
+        audio.play().catch((err) => {
+          if (err?.name === 'NotAllowedError') {
+            setIsPlaying(false);
+          }
+        });
+      }
+    };
+
+    const onSeeked = () => {
+      if (isPlayingRef.current && audio.paused) {
+        audio.play().catch(() => {});
+      }
+    };
+
+    const onWaiting = () => {
+      setIsLoadingSong(true);
+    };
+
+    const onPlaying = () => {
+      errorRetryCountRef.current = 0;
+      setIsLoadingSong(false);
+      setIsPlaying(true);
+    };
+
+    const onStalled = () => {
+      console.warn('[Player] Audio stream stalled, keeping alive...');
+      if (isPlayingRef.current && audio.paused) {
+        audio.play().catch(() => {});
+      }
     };
 
     const onError = (e) => {
-      const audio = audioRef.current;
-      if (!audio || !audio.error) return;
-      const errorMsg = `Code: ${audio.error.code}, Message: ${audio.error.message}`;
-      console.error('Audio stream error details:', errorMsg);
-      
-      // If the error happened immediately, try to reload once before skipping
-      if (audio.currentTime < 1 && isPlayingRef.current) {
-         console.warn('Load error at start. Retrying source...');
-         audio.load();
-         audio.play().catch(() => {});
-         return;
-      }
-
-      if (isPlayingRef.current) {
-        console.warn('Playback stalled. Attempting recovery or skip...');
-        setTimeout(() => {
-          if (isPlayingRef.current && (audio.error || audio.paused)) {
-            // Only skip if still in error state after 5 seconds
-            useStore.getState().playNext();
-          }
-        }, 5000);
+      console.error('[Player] Audio error event:', audio.error?.message || e);
+      setIsLoadingSong(false);
+      // If error occurred during active playback, retry up to 2 times
+      if (isPlayingRef.current && currentSongIdRef.current && errorRetryCountRef.current < 2) {
+        errorRetryCountRef.current += 1;
+        const recoverUrl = `/api/stream-proxy?id=${encodeURIComponent(currentSongIdRef.current)}&t=${Date.now()}`;
+        const savedTime = audio.currentTime;
+        if (savedTime > 0) {
+          pendingSeekRef.current = savedTime;
+        }
+        audio.src = recoverUrl;
+        audio.load();
+        audio.play().catch(() => {});
+      } else if (errorRetryCountRef.current >= 2) {
+        setIsPlaying(false);
       }
     };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('canplay', onCanPlay);
+    audio.addEventListener('seeked', onSeeked);
+    audio.addEventListener('waiting', onWaiting);
+    audio.addEventListener('playing', onPlaying);
+    audio.addEventListener('stalled', onStalled);
     audio.addEventListener('error', onError);
 
-    // Keep-alive interval for background playback stability
-    const keepalive = setInterval(() => {
-      if (isPlayingRef.current && audio.paused && audio.src && audio.readyState >= 2) {
-        console.log('Background keep-alive: Resuming paused audio');
-        audio.play().catch(() => {});
-      }
-    }, 3000);
-
     return () => {
-      clearInterval(keepalive);
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('canplay', onCanPlay);
+      audio.removeEventListener('seeked', onSeeked);
+      audio.removeEventListener('waiting', onWaiting);
+      audio.removeEventListener('playing', onPlaying);
+      audio.removeEventListener('stalled', onStalled);
       audio.removeEventListener('error', onError);
     };
-  }, [mounted]);
+  }, [mounted, setIsPlaying]);
 
-  // Visibility handler for background resume
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && isPlayingRef.current && audioRef.current?.paused) {
-        audioRef.current.play().catch(() => {});
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
-
-  // Load song Change
+  // Handle song selection and fast playback
   useEffect(() => {
     if (!mounted || !audioRef.current || !currentSong) return;
-    
+
     if (currentSongIdRef.current !== currentSong.id) {
       currentSongIdRef.current = currentSong.id;
+      errorRetryCountRef.current = 0;
+      pendingSeekRef.current = null;
       const audio = audioRef.current;
-      
-      // Stop current playback cleanly and reset source to prevent ghost events
-      audio.pause();
-      try {
-        audio.currentTime = 0;
-      } catch (e) {}
-      audio.src = '';
-      try {
-        audio.load();
-      } catch (e) {}
-      
-      // Clear progress immediately to avoid UI jumps
+
       setProgress(0);
       setDuration(currentSong.durationSeconds || 0);
 
-      // Reset the source and explicitly load
-      const fetchAudioUrl = async () => {
-        try {
-          const res = await fetch(`/api/stream?q=${currentSong.id}&_t=${Date.now()}`);
-          if (!res.ok) {
-            throw new Error(`API returned status ${res.status}`);
+      // If _sunGeetDirectPlay already initiated this song synchronously in the click handler, don't interrupt it
+      if (directPlaySongId === currentSong.id) {
+        directPlaySongId = null;
+        setIsLoadingSong(audio.readyState < 3);
+        return;
+      }
+
+      setIsLoadingSong(true);
+      audio.pause();
+      try { audio.currentTime = 0; } catch (e) {}
+
+      audio.src = `/api/stream-proxy?id=${encodeURIComponent(currentSong.id)}`;
+      audio.load();
+      if (isPlayingRef.current) {
+        audio.play().then(() => {
+          setIsPlaying(true);
+          setIsLoadingSong(false);
+        }).catch((err) => {
+          console.warn('[Player] Play promise notice:', err.message);
+          setIsLoadingSong(false);
+          if (err?.name === 'NotAllowedError') {
+            setIsPlaying(false);
           }
-          const data = await res.json();
-          const url = data.chosen?.url || data.audioUrl || (data.formats && data.formats[0]?.url);
-          if (!url) {
-            console.error('No audio URL returned from stream API:', data.error || 'Unknown error');
-            // On failure, try to skip to the next song after a delay
-            setTimeout(() => {
-              if (currentSongIdRef.current === currentSong.id) {
-                useStore.getState().playNext();
-              }
-            }, 2000);
-            return;
-          }
-          
-          // Route through our proxy to avoid CORS issues with YouTube CDN
-          const proxyUrl = `/api/stream-proxy?url=${encodeURIComponent(url)}`;
-          
-          if (audio.src && audio.src.startsWith('blob:')) {
-            URL.revokeObjectURL(audio.src);
-          }
-          audio.src = proxyUrl;
-          audio.load();
-          
-          if (isPlayingRef.current && currentSongIdRef.current === currentSong.id) {
-            audio.play().catch((err) => {
-              console.warn('Auto-play prevented:', err.message);
-            });
-          }
-        } catch (e) {
-          console.error('Failed to fetch audio URL:', e);
-          setTimeout(() => {
-            if (currentSongIdRef.current === currentSong.id) {
-              useStore.getState().playNext();
-            }
-          }, 4000);
-        }
-      };
-      fetchAudioUrl();
+        });
+      } else {
+        setIsLoadingSong(false);
+      }
     }
   }, [currentSong?.id, mounted, setIsPlaying]);
 
-  // Play/Pause
+  // Play/Pause control
   useEffect(() => {
     if (!mounted || !audioRef.current) return;
     const audio = audioRef.current;
     if (isPlaying) {
-      if (audio.paused && audio.src) audio.play().catch(() => {});
+      if (audio.paused && audio.src) {
+        audio.play().catch(() => {});
+      }
     } else {
       if (!audio.paused) audio.pause();
     }
   }, [isPlaying, mounted]);
 
-  // Volume
+  // Volume control
   useEffect(() => {
     if (!mounted || !audioRef.current) return;
     audioRef.current.volume = volume;
   }, [volume, mounted]);
 
-  // Media Session
+  // Screen WakeLock for Background Playback
+  useEffect(() => {
+    let wakeLock = null;
+    const requestWakeLock = async () => {
+      if ('wakeLock' in navigator && isPlaying) {
+        try {
+          wakeLock = await navigator.wakeLock.request('screen');
+        } catch (err) {}
+      }
+    };
+
+    if (isPlaying) {
+      requestWakeLock();
+    }
+
+    return () => {
+      if (wakeLock) {
+        try { wakeLock.release(); } catch (e) {}
+      }
+    };
+  }, [isPlaying]);
+
+  // Seek helper
+  const applySeek = useCallback((targetTime) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(targetTime)) return;
+    const rawDur = audio.duration;
+    const maxDur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : durationRef.current;
+    const clamped = Math.max(0, maxDur > 0 ? Math.min(targetTime, maxDur) : targetTime);
+
+    setProgress(clamped);
+    if (audio.readyState >= 1) {
+      try {
+        audio.currentTime = clamped;
+        pendingSeekRef.current = null;
+      } catch (e) {
+        pendingSeekRef.current = clamped;
+      }
+    } else {
+      pendingSeekRef.current = clamped;
+    }
+  }, []);
+
+  // Media Session for mobile lock screen and background audio controls
   useEffect(() => {
     if (!('mediaSession' in navigator) || !currentSong) return;
+
     navigator.mediaSession.metadata = new window.MediaMetadata({
       title: currentSong.title,
-      artist: currentSong.author,
+      artist: currentSong.author || 'SunGeet Artist',
       album: 'SunGeet',
       artwork: [
         { src: currentSong.thumbnail, sizes: '512x512', type: 'image/jpeg' },
@@ -389,7 +489,10 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
       ['pause', () => { setIsPlaying(false); audioRef.current?.pause(); }],
       ['previoustrack', () => playPrev()],
       ['nexttrack', () => playNext()],
-      ['seekto', (details) => { if (audioRef.current) audioRef.current.currentTime = details.seekTime; }],
+      ['seekto', (details) => { if (typeof details.seekTime === 'number') applySeek(details.seekTime); }],
+      ['seekbackward', (details) => { if (audioRef.current) applySeek(audioRef.current.currentTime - (details.seekOffset || 10)); }],
+      ['seekforward', (details) => { if (audioRef.current) applySeek(audioRef.current.currentTime + (details.seekOffset || 10)); }],
+      ['stop', () => { setIsPlaying(false); audioRef.current?.pause(); }],
     ];
 
     for (const [action, handler] of handlers) {
@@ -400,9 +503,9 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
         try { navigator.mediaSession.setActionHandler(action, null); } catch (e) {}
       }
     };
-  }, [currentSong, playNext, playPrev, setIsPlaying, isPlaying]);
+  }, [currentSong, playNext, playPrev, setIsPlaying, isPlaying, applySeek]);
 
-  // Zero-dependency keyboard shortcut handler
+  // Keyboard shortcuts
   const handleKeyDown = useCallback((e) => {
     const tag = e.target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
@@ -416,14 +519,10 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
         store.setIsPlaying(!store.isPlaying);
         break;
       case 'ArrowRight':
-        if (audioRef.current) {
-          audioRef.current.currentTime = Math.min(audioRef.current.currentTime + 5, audioRef.current.duration || 0);
-        }
+        if (audioRef.current) applySeek(audioRef.current.currentTime + 5);
         break;
       case 'ArrowLeft':
-        if (audioRef.current) {
-          audioRef.current.currentTime = Math.max(audioRef.current.currentTime - 5, 0);
-        }
+        if (audioRef.current) applySeek(audioRef.current.currentTime - 5);
         break;
       case 'ArrowUp':
         e.preventDefault();
@@ -433,52 +532,33 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
         e.preventDefault();
         store.setVolume(Math.max(store.volume - 0.1, 0));
         break;
-      case 'm':
-      case 'M':
-        if (store.volume > 0) {
-          store.setVolume(0);
-        } else {
-          store.setVolume(prevVolumeRef.current || 1);
-        }
-        break;
-      case 'l':
-      case 'L':
-        store.toggleLyricsMode();
-        break;
       default:
         break;
     }
-  }, []);
+  }, [applySeek]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // Scrubbing Handlers
-  const handleSeekStart = () => {
-    isScrubbingRef.current = true;
-    setIsScrubbing(true);
-    setScrubValue(progress);
-  };
-
-  const handleSeekChange = (e) => {
-    setScrubValue(Number(e.target.value));
-  };
-
-  const handleSeekEnd = () => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = scrubValue;
-      setProgress(scrubValue);
-    }
-    isScrubbingRef.current = false;
-    setIsScrubbing(false);
-  };
+  // Listen for seek events dispatched from the Lyrics overlay
+  useEffect(() => {
+    const onLyricsSeek = (e) => {
+      const time = e?.detail?.time;
+      if (typeof time === 'number' && Number.isFinite(time)) {
+        applySeek(time);
+      }
+    };
+    window.addEventListener('lyricsSeek', onLyricsSeek);
+    return () => window.removeEventListener('lyricsSeek', onLyricsSeek);
+  }, [applySeek]);
 
   if (!mounted) return null;
 
   return (
-    <PlayerBar {...{ currentSong, isPlaying, progress: isScrubbing ? scrubValue : progress, duration, isSidebarOpen, shuffle, repeat, volume }}
+    <PlayerBar 
+      {...{ currentSong, isPlaying, isLoadingSong, progress: isScrubbing ? scrubValue : progress, duration, isSidebarOpen, shuffle, repeat, volume }}
       onToggleLyrics={toggleLyricsMode}
       onPlayPause={() => setIsPlaying(!isPlaying)}
       onPrev={playPrev}
@@ -486,11 +566,20 @@ function YTStreamPlayer({ currentSong, isPlaying, setIsPlaying, volume, setVolum
       onShuffle={toggleShuffle}
       onRepeat={toggleRepeat}
       onListAdd={() => setLocalAddingToPlaylist(currentSong)}
-      onSeekStart={handleSeekStart}
-      onSeekChange={handleSeekChange}
-      onSeekEnd={handleSeekEnd}
+      onSeekToTime={applySeek}
+      onScrubPreview={(t) => {
+        isScrubbingRef.current = true;
+        scrubValueRef.current = t;
+        setIsScrubbing(true);
+        setScrubValue(t);
+      }}
+      onScrubEnd={(t) => {
+        isScrubbingRef.current = false;
+        setIsScrubbing(false);
+        applySeek(t);
+      }}
       onVolumeChange={setVolume}
-      onToggleMute={() => { if (volume > 0) { setVolume(0); } else { setVolume(prevVolumeRef.current || 1); } }}
+      onToggleMute={() => { if (volume > 0) setVolume(0); else setVolume(prevVolumeRef.current || 1); }}
     >
       {localAddingToPlaylist && (
         <PlaylistPicker song={localAddingToPlaylist} onClose={() => setLocalAddingToPlaylist(null)} userPlaylists={userPlaylists} addSongToPlaylist={addSongToPlaylist} />
@@ -533,7 +622,7 @@ function PlaylistPicker({ song, onClose, userPlaylists, addSongToPlaylist }) {
   );
 }
 
-// ── Main ───────────────────────────────────────────────────────
+// ── Main Export ────────────────────────────────────────────────
 export default function Player() {
   const {
     currentSong,
@@ -556,12 +645,34 @@ export default function Player() {
     fetchPlaylists,
   } = useStore();
 
-  // Fetch playlists on component mount
   useEffect(() => {
     fetchPlaylists();
   }, [fetchPlaylists]);
 
-  // Listen for auth state changes to refresh playlists after login
+  // Register synchronous user-gesture playback hook so clicking any song starts audio immediately
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window._sunGeetDirectPlay = (songId) => {
+      if (!songId) return;
+      const audio = getSharedAudio();
+      if (!audio) return;
+      directPlaySongId = songId;
+      audio.pause();
+      try { audio.currentTime = 0; } catch (e) {}
+      audio.src = `/api/stream-proxy?id=${encodeURIComponent(songId)}`;
+      audio.load();
+      audio.play().catch((err) => {
+        console.warn('[Player] DirectPlay notice:', err.message);
+        if (err?.name === 'NotAllowedError') {
+          useStore.getState().setIsPlaying(false);
+        }
+      });
+    };
+    return () => {
+      delete window._sunGeetDirectPlay;
+    };
+  }, []);
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) fetchPlaylists();

@@ -1,19 +1,27 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { X, Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Shuffle, Repeat } from 'lucide-react';
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import {
+  X, Play, Pause, SkipBack, SkipForward,
+  Volume2, VolumeX, Shuffle, Repeat,
+  Maximize2, Minimize2, Sparkles, RotateCcw
+} from 'lucide-react';
 import useStore from '../store/useStore';
 import useAuthStore from '../store/authStore';
 import PremiumGuard from './PremiumGuard';
+import '../app/liquid-lyrics.css';
+
+const INTERLUDE_MIN_GAP_SEC = 4.5;
+const INTRO_INTERLUDE_MIN_SEC = 3.5;
 
 const parseLRC = (str) => {
   if (!str) return [];
-  const lines = str.split('\n');
+  const rawLines = str.split('\n');
   const parsed = [];
   let offset = 0;
   const regex = /\[(\d{1,2}):(\d{2}(?:[.:]\d{1,3})?)\]/g;
 
-  lines.forEach(line => {
+  rawLines.forEach((line) => {
     const offsetMatch = line.match(/\[offset:\s*(-?\d+)\]/i);
     if (offsetMatch) {
       offset = parseFloat(offsetMatch[1]) / 1000;
@@ -21,299 +29,576 @@ const parseLRC = (str) => {
     }
     const timestamps = [];
     let m;
+    regex.lastIndex = 0;
     while ((m = regex.exec(line)) !== null) {
-      const mins = parseInt(m[1]);
+      const mins = parseInt(m[1], 10);
       const secPart = m[2].replace(':', '.');
       const secs = parseFloat(secPart);
       if (!isNaN(secs)) timestamps.push(mins * 60 + secs);
     }
     if (timestamps.length > 0) {
-      const text = line.replace(regex, '').trim();
-      timestamps.forEach(t => parsed.push({ time: t + offset, text }));
+      const text = line
+        .replace(regex, '')
+        .replace(/<\d{1,2}:\d{2}(?:[.:]\d{1,3})?>/g, '')
+        .trim();
+      timestamps.forEach((t) => parsed.push({ time: Math.max(0, t + offset), text }));
     }
   });
 
   parsed.sort((a, b) => a.time - b.time);
-  return parsed;
+
+  // Build timeline with interlude dot markers for instrumental breaks
+  const timeline = [];
+  if (parsed.length > 0 && parsed[0].time >= INTRO_INTERLUDE_MIN_SEC) {
+    timeline.push({ kind: 'interlude', time: 0, endTime: parsed[0].time, text: '' });
+  }
+
+  for (let i = 0; i < parsed.length; i++) {
+    const cur = parsed[i];
+    const next = parsed[i + 1];
+    const nextTime = next ? next.time : cur.time + 5;
+
+    if (!cur.text) {
+      if (nextTime - cur.time >= INTERLUDE_MIN_GAP_SEC) {
+        timeline.push({ kind: 'interlude', time: cur.time, endTime: nextTime, text: '' });
+      }
+      continue;
+    }
+
+    timeline.push({
+      kind: 'line',
+      time: cur.time,
+      endTime: nextTime,
+      text: cur.text,
+    });
+
+    if (next && next.time - cur.time >= INTERLUDE_MIN_GAP_SEC + 3.5) {
+      const interludeStart = cur.time + 3.5;
+      if (next.time - interludeStart >= INTERLUDE_MIN_GAP_SEC) {
+        timeline.push({
+          kind: 'interlude',
+          time: interludeStart,
+          endTime: next.time,
+          text: '',
+        });
+      }
+    }
+  }
+
+  return timeline;
 };
 
 const formatTime = (time) => {
-  if (!time || isNaN(time)) return '0:00';
+  if (!time || !Number.isFinite(time) || time < 0) return '0:00';
   const minutes = Math.floor(time / 60);
   const seconds = Math.floor(time % 60);
   return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
 };
 
 export default function Lyrics() {
-  const { 
-    currentSong, isLyricsMode, toggleLyricsMode, isPlaying, setIsPlaying, 
-    playNext, playPrev, volume, setVolume, shuffle, toggleShuffle, repeat, toggleRepeat,
-    isSidebarOpen
+  const {
+    currentSong,
+    isLyricsMode,
+    toggleLyricsMode,
+    isPlaying,
+    setIsPlaying,
+    playNext,
+    playPrev,
+    volume,
+    setVolume,
+    shuffle,
+    toggleShuffle,
+    repeat,
+    toggleRepeat,
   } = useStore();
-  
+
+  const { userPlan } = useAuthStore();
+  const [guardDismissed, setGuardDismissed] = useState(false);
+
   const [lines, setLines] = useState([]);
   const [plain, setPlain] = useState('');
-  const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const refs = useRef([]);
+  const [fontScale, setFontScale] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [manualScrollPaused, setManualScrollPaused] = useState(false);
 
+  // Scrubber preview state
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [hoverRatio, setHoverRatio] = useState(null);
+  const [scrubTime, setScrubTime] = useState(0);
+
+  const panelRef = useRef(null);
+  const contentRef = useRef(null);
+  const lineRefs = useRef([]);
+  const progressTrackRef = useRef(null);
+  const manualScrollTimerRef = useRef(null);
+  const isScrubbingRef = useRef(false);
+
+  // Sync time updates from Player.js
   useEffect(() => {
     const handler = (e) => {
-      setCurrentTime(e.detail.currentTime);
-      if (e.detail.duration) setDuration(e.detail.duration);
+      if (!isScrubbingRef.current) {
+        setCurrentTime(e.detail.currentTime || 0);
+      }
+      if (e.detail.duration && Number.isFinite(e.detail.duration)) {
+        setDuration(e.detail.duration);
+      }
     };
     window.addEventListener('playerTimeUpdate', handler);
     return () => window.removeEventListener('playerTimeUpdate', handler);
   }, []);
 
-  useEffect(() => {
-    if (!isLyricsMode || !lines.length) return;
-    let low = 0, high = lines.length - 1, res = -1;
+  // Binary search active lyric line
+  const active = useMemo(() => {
+    if (!isLyricsMode || !lines.length) return -1;
+    let low = 0;
+    let high = lines.length - 1;
+    let res = -1;
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      if (lines[mid].time <= currentTime) { res = mid; low = mid + 1; }
-      else high = mid - 1;
+      if (lines[mid].time <= currentTime) {
+        res = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
     }
-    setActive(prev => prev !== res ? res : prev);
+    return res;
   }, [currentTime, isLyricsMode, lines]);
 
+  // Smooth auto-scroll when active line changes
   useEffect(() => {
-    if (active >= 0 && refs.current[active]) {
-      refs.current[active].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (manualScrollPaused || active < 0) return;
+    const el = lineRefs.current[active];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [active]);
+  }, [active, manualScrollPaused]);
 
+  // Fetch lyrics on song change or lyrics panel open
   useEffect(() => {
     const fetchLyrics = async () => {
       if (!currentSong || !isLyricsMode) return;
       setLoading(true);
       setLines([]);
       setPlain('');
-      setActive(-1);
-      setCurrentTime(0);
+      setManualScrollPaused(false);
+      setGuardDismissed(false);
+      setDuration(currentSong.durationSeconds || 0);
       try {
-        const res = await fetch(`/api/lyrics?title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`);
+        const res = await fetch(
+          `/api/lyrics?title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`
+        );
         const data = await res.json();
-        if (data.syncedLyrics) setLines(parseLRC(data.syncedLyrics));
-        else setPlain(data.lyrics || 'No lyrics available.');
-      } catch { setPlain('No lyrics available.'); }
-      finally { setLoading(false); }
+        if (data.syncedLyrics) {
+          setLines(parseLRC(data.syncedLyrics));
+        } else {
+          setPlain(data.lyrics || 'No lyrics available for this track.');
+        }
+      } catch {
+        setPlain('No lyrics available for this track.');
+      } finally {
+        setLoading(false);
+      }
     };
     fetchLyrics();
-  }, [currentSong?.id, isLyricsMode]);
+  }, [currentSong?.id, currentSong?.title, currentSong?.author, currentSong?.durationSeconds, isLyricsMode]);
 
-  const seek = (i) => {
-    if (i < 0 || i >= lines.length) return;
-    window.dispatchEvent(new CustomEvent('lyricsSeek', { detail: { time: lines[i].time } }));
-    setActive(i);
-  };
-
-  const handleSeek = (e) => {
-    const time = Number(e.target.value);
-    window.dispatchEvent(new CustomEvent('lyricsSeek', { detail: { time } }));
-  };
-
-  const { userPlan } = useAuthStore();
-  const [showGuard, setShowGuard] = useState(false);
-
+  // Fullscreen listener
   useEffect(() => {
-    if (isLyricsMode && userPlan !== 'premium') {
-      setShowGuard(true);
-      // We don't actually toggle off lyrics mode automatically to show the guard
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!panelRef.current) return;
+    if (!document.fullscreenElement) {
+      panelRef.current.requestFullscreen?.().catch(() => {});
     } else {
-      setShowGuard(false);
+      document.exitFullscreen?.().catch(() => {});
     }
-  }, [isLyricsMode, userPlan]);
+  }, []);
 
+  const dispatchSeek = useCallback((time) => {
+    if (!Number.isFinite(time)) return;
+    setCurrentTime(time);
+    window.dispatchEvent(new CustomEvent('lyricsSeek', { detail: { time } }));
+  }, []);
 
-  
-  if (!isLyricsMode) return null;
+  const seekToLine = (idx) => {
+    if (idx < 0 || idx >= lines.length) return;
+    setManualScrollPaused(false);
+    dispatchSeek(lines[idx].time);
+  };
+
+  // Interactive progress bar pointer handling
+  const computeRatioFromClientX = (clientX) => {
+    const track = progressTrackRef.current;
+    if (!track) return 0;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  };
+
+  const handleTrackPointerDown = (e) => {
+    const ratio = computeRatioFromClientX(e.clientX);
+    const maxDur = duration > 0 ? duration : 100;
+    const target = ratio * maxDur;
+    isScrubbingRef.current = true;
+    setIsScrubbing(true);
+    setHoverRatio(ratio);
+    setScrubTime(target);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handleTrackPointerMove = (e) => {
+    const ratio = computeRatioFromClientX(e.clientX);
+    const maxDur = duration > 0 ? duration : 100;
+    setHoverRatio(ratio);
+    if (isScrubbingRef.current) {
+      setScrubTime(ratio * maxDur);
+    }
+  };
+
+  const handleTrackPointerUp = (e) => {
+    if (!isScrubbingRef.current) return;
+    const ratio = computeRatioFromClientX(e.clientX);
+    const maxDur = duration > 0 ? duration : 100;
+    const target = ratio * maxDur;
+    isScrubbingRef.current = false;
+    setIsScrubbing(false);
+    dispatchSeek(target);
+  };
+
+  const handleManualScroll = () => {
+    setManualScrollPaused(true);
+    if (manualScrollTimerRef.current) clearTimeout(manualScrollTimerRef.current);
+    manualScrollTimerRef.current = setTimeout(() => {
+      setManualScrollPaused(false);
+    }, 4500);
+  };
+
+  const plainLines = useMemo(() => {
+    if (!plain) return [];
+    return plain.split('\n').filter((l) => l.trim().length > 0);
+  }, [plain]);
+
+  if (!isLyricsMode || !currentSong) return null;
 
   const isPremium = userPlan === 'premium';
+  const showGuard = !isPremium && !guardDismissed;
+  const effectiveTime = isScrubbing ? scrubTime : currentTime;
+  const maxDur = duration > 0 ? duration : 100;
+  const progressPct = Math.max(0, Math.min(100, (effectiveTime / maxDur) * 100));
+  const previewPct = hoverRatio !== null ? hoverRatio * 100 : progressPct;
+  const previewSeconds = hoverRatio !== null ? hoverRatio * maxDur : effectiveTime;
 
   return (
-    <div className={`fixed inset-y-0 right-0 z-[60] overflow-hidden animate-fade-in bg-black transition-all duration-500 
-      ${isSidebarOpen ? 'left-0 lg:left-64' : 'left-0 lg:left-20'}`}>
-      {/* Premium Guard for Synced Lyrics specifically */}
-      {!isPremium && showGuard && (
-        <PremiumGuard 
-          isOpen={showGuard} 
-          onClose={() => setShowGuard(false)} 
-          featureName="Real-time Lyrics" 
+    <div
+      ref={panelRef}
+      className="liquid-lyrics-panel"
+      style={{ '--ll-font-scale': fontScale }}
+    >
+      {/* Premium Guard for Synced Lyrics */}
+      {showGuard && (
+        <PremiumGuard
+          isOpen={showGuard}
+          onClose={() => setGuardDismissed(true)}
+          featureName="Real-time Lyrics"
         />
       )}
-      {/* Blurred Background Filtered */}
-      <div className="absolute inset-0 z-0">
-        <img 
-          src={currentSong?.thumbnail} 
-          alt="" 
-          className="w-full h-full object-cover scale-125 blur-[120px] opacity-40 brightness-[0.3]"
+
+      {/* Animated Flowing Artwork Background (Kawarp-inspired) */}
+      <div className="liquid-lyrics-bg" aria-hidden="true">
+        <div
+          className="ll-bg-blob ll-bg-blob-1"
+          style={{ backgroundImage: `url(${currentSong.thumbnail})` }}
         />
+        <div
+          className="ll-bg-blob ll-bg-blob-2"
+          style={{ backgroundImage: `url(${currentSong.thumbnail})` }}
+        />
+        <div
+          className="ll-bg-blob ll-bg-blob-3"
+          style={{ backgroundImage: `url(${currentSong.thumbnail})` }}
+        />
+        <div className="ll-bg-scrim" />
       </div>
 
-      {/* Header with Close */}
-      <div className="absolute top-0 left-0 right-0 h-24 flex items-center justify-between px-8 z-50">
-         <div className="flex flex-col">
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#fa2d48]">Playing from SunGeet</span>
-            <span className="text-white/40 text-xs font-bold truncate max-w-[200px]">{currentSong?.title}</span>
-         </div>
-         <button 
-           onClick={toggleLyricsMode} 
-           className="w-10 h-10 rounded-full bg-white/5 text-white/40 hover:text-white hover:bg-white/10 transition-all flex items-center justify-center border border-white/5 active:scale-90"
-         >
-           <X size={20} />
-         </button>
+      {/* Top Header */}
+      <div className="liquid-lyrics-header">
+        <span className="liquid-lyrics-title">
+          <Sparkles size={15} className="text-[#fa2d48]" />
+          Liquid Lyrics
+        </span>
+        <div className="ll-header-actions">
+          <button
+            type="button"
+            onClick={() => setFontScale((s) => Math.max(0.75, +(s - 0.1).toFixed(2)))}
+            className="ll-header-btn"
+            title="Decrease lyrics size"
+          >
+            A-
+          </button>
+          <button
+            type="button"
+            onClick={() => setFontScale((s) => Math.min(1.4, +(s + 0.1).toFixed(2)))}
+            className="ll-header-btn"
+            title="Increase lyrics size"
+          >
+            A+
+          </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="ll-header-btn"
+            title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          >
+            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+          <button
+            type="button"
+            onClick={toggleLyricsMode}
+            className="ll-header-btn"
+            title="Close lyrics"
+          >
+            <X size={16} />
+          </button>
+        </div>
       </div>
 
-      <div className="relative z-10 w-full h-full flex flex-col md:flex-row items-center md:items-stretch overflow-hidden">
-        
-        {/* Left Aspect: Minimal Artwork & Controls */}
-        <div className="w-full flex-shrink-0 h-[70vh] md:h-full md:w-[45%] flex flex-col justify-center items-center px-8 lg:px-16 pt-16 md:pt-24 pb-8 md:pb-12 overflow-y-auto no-scrollbar">
-          <div className="w-[200px] h-[200px] md:w-full md:max-w-[320px] md:aspect-square rounded-2xl overflow-hidden shadow-[0_30px_60px_rgba(0,0,0,0.8)] mb-8 md:mb-10 group selection:bg-none flex-shrink-0">
-            <img 
-              src={currentSong?.thumbnail} 
-              alt={currentSong?.title} 
-              className="w-full h-full object-cover" 
+      {/* Main Split View: Song Card + Liquid Lyrics */}
+      <div className="liquid-lyrics-view">
+        {/* Left: Glassmorphic Song Card */}
+        <div className="liquid-lyrics-song-card">
+          <div className="ll-song-card-cover-wrap">
+            <img
+              src={currentSong.thumbnail}
+              alt={currentSong.title}
+              className="ll-song-card-cover"
             />
           </div>
-          
-          <div className="w-full max-w-[320px] mb-8">
-            <h2 className="text-xl md:text-2xl font-black text-white tracking-tight leading-tight truncate">
-              {currentSong?.title}
-            </h2>
-            <p className="text-sm md:text-base font-bold text-white/30 truncate mt-1">
-              {currentSong?.author}
-            </p>
-          </div>
 
-          {/* Scrubber */}
-          <div className="w-full max-w-[320px] space-y-3 mb-10 group/scrub">
-            <div className="relative h-1 flex items-center">
-               <input 
-                 type="range" min="0" max={duration || 100} value={currentTime} onChange={handleSeek}
-                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
-               />
-               <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                  <div className="h-full bg-white transition-all" style={{ width: `${(currentTime/(duration||1))*100}%` }} />
-               </div>
-               <div 
-                className="absolute w-2 h-2 bg-white rounded-full shadow-lg opacity-0 group-hover/scrub:opacity-100 transition-opacity pointer-events-none"
-                style={{ left: `calc(${(currentTime / (duration || 1)) * 100}% - 4px)` }}
-              />
-            </div>
-            <div className="flex justify-between text-[10px] font-black tabular-nums text-white/20 uppercase tracking-[0.2em]">
-               <span>{formatTime(currentTime)}</span>
-               <span>{formatTime(duration)}</span>
-            </div>
-          </div>
-
-          {/* Playback Grid */}
-          <div className="w-full max-w-[320px] flex items-center justify-between">
-            <button 
+          <div className="ll-song-card-controls">
+            <button
+              type="button"
               onClick={toggleShuffle}
-              className={`transition-colors ${shuffle ? 'text-[#fa2d48]' : 'text-white/20 hover:text-white'}`}
+              className={`ll-song-card-btn ${shuffle ? 'active' : ''}`}
+              title="Shuffle"
             >
               <Shuffle size={18} />
             </button>
-            <div className="flex items-center gap-8">
-              <button 
-                onClick={playPrev}
-                className="text-white/40 hover:text-white transition-all transform active:scale-90"
-              >
-                <SkipBack size={28} fill="currentColor" />
-              </button>
-              <button 
-                onClick={() => setIsPlaying(!isPlaying)}
-                className="w-14 h-14 bg-white rounded-full flex items-center justify-center text-black hover:scale-105 transition-all shadow-xl active:scale-95"
-              >
-                {isPlaying ? <Pause size={24} fill="black" /> : <Play size={24} fill="black" className="ml-1" />}
-              </button>
-              <button 
-                onClick={playNext}
-                className="text-white/40 hover:text-white transition-all transform active:scale-90"
-              >
-                <SkipForward size={28} fill="currentColor" />
-              </button>
-            </div>
-            <button 
+            <button
+              type="button"
+              onClick={playPrev}
+              className="ll-song-card-btn"
+              title="Previous"
+            >
+              <SkipBack size={20} fill="currentColor" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPlaying(!isPlaying)}
+              className="ll-song-card-btn ll-song-card-play"
+              title={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+            </button>
+            <button
+              type="button"
+              onClick={playNext}
+              className="ll-song-card-btn"
+              title="Next"
+            >
+              <SkipForward size={20} fill="currentColor" />
+            </button>
+            <button
+              type="button"
               onClick={toggleRepeat}
-              className={`transition-colors relative ${repeat !== 'none' ? 'text-[#fa2d48]' : 'text-white/20 hover:text-white'}`}
+              className={`ll-song-card-btn ${repeat !== 'none' ? 'active' : ''}`}
+              title="Repeat"
             >
               <Repeat size={18} />
-              {repeat === 'one' && <span className="absolute -top-1 -right-1 text-[8px] font-bold">1</span>}
             </button>
           </div>
 
-          {/* Volume for aesthetic perfection */}
-          <div className="w-full max-w-[320px] mt-12 flex items-center gap-4 group/vol">
-             <button onClick={() => setVolume(volume === 0 ? 1 : 0)} className="text-white/20 group-hover/vol:text-white transition-colors">
-                {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
-             </button>
-             <div className="flex-1 relative h-1 flex items-center">
-                <input 
-                  type="range" min="0" max="1" step="0.01" value={volume} onChange={(e) => setVolume(Number(e.target.value))}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" 
+          {/* Interactive Timeline Scrubber */}
+          <div className="ll-song-card-progress">
+            <span className="ll-card-time">{formatTime(effectiveTime)}</span>
+            <div
+              ref={progressTrackRef}
+              onPointerDown={handleTrackPointerDown}
+              onPointerMove={handleTrackPointerMove}
+              onPointerUp={handleTrackPointerUp}
+              onPointerLeave={() => { if (!isScrubbingRef.current) setHoverRatio(null); }}
+              className={`ll-card-progress-track ${isScrubbing ? 'll-previewing' : ''}`}
+              role="slider"
+              aria-label="Seek timeline"
+              aria-valuemin={0}
+              aria-valuemax={maxDur}
+              aria-valuenow={effectiveTime}
+            >
+              <div className="ll-card-progress-bg">
+                <div
+                  className="ll-card-progress-fill"
+                  style={{ width: `${progressPct}%` }}
                 />
-                <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                   <div className="h-full bg-white/20 group-hover/vol:bg-white/60 transition-colors" style={{ width: `${volume*100}%` }} />
-                </div>
-             </div>
+              </div>
+              <div
+                className="ll-card-progress-thumb"
+                style={{ left: `${progressPct}%` }}
+              />
+              <div
+                className="ll-card-preview-time"
+                style={{ left: `${previewPct}%` }}
+              >
+                {formatTime(previewSeconds)}
+              </div>
+            </div>
+            <span className="ll-card-time right">{formatTime(duration)}</span>
+          </div>
+
+          <div className="ll-song-card-info">
+            <div className="ll-song-card-title">{currentSong.title}</div>
+            <div className="ll-song-card-artist">{currentSong.author}</div>
+          </div>
+
+          {/* Subtle Volume Bar on Desktop */}
+          <div className="hidden md:flex items-center gap-2.5 px-5 pb-4 opacity-70 hover:opacity-100 transition-opacity">
+            <button
+              type="button"
+              onClick={() => setVolume(volume > 0 ? 0 : 1)}
+              className="text-white/75 hover:text-white"
+            >
+              {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="w-full accent-white h-1 cursor-pointer"
+              aria-label="Volume"
+            />
           </div>
         </div>
 
-        {/* Right Aspect: Minimal Lyrics / Premium Placeholder */}
-        <div className="w-full flex-shrink-0 h-[30vh] md:h-full md:flex-1 overflow-y-auto no-scrollbar md:pt-[40vh] md:pb-[45vh] px-8 md:px-0">
-          <div className="max-w-[500px]">
-            {!isPremium ? (
-              <div className="flex flex-col items-start justify-center h-full py-20 px-4">
-                 <h2 className="text-4xl font-black text-white mb-6">Experience the magic of lyrics.</h2>
-                 <p className="text-xl font-bold text-white/40 mb-10 leading-relaxed">Upgrade to Premium to view real-time synchronized lyrics and follow along with your favorite tracks.</p>
-                 <button 
-                   onClick={() => { toggleLyricsMode(); window.location.href = '/plans'; }}
-                   className="px-10 py-4 bg-[#fa2d48] rounded-full font-black uppercase tracking-widest text-sm shadow-[0_10px_30px_rgba(250,45,72,0.3)] hover:scale-105 active:scale-95 transition-all"
-                 >
-                   Unlock Lyrics
-                 </button>
-              </div>
-            ) : loading ? (
-              <div className="py-20 opacity-20">
-                 <div className="h-8 w-64 bg-white/60 rounded animate-pulse mb-6" />
-                 <div className="h-8 w-48 bg-white/60 rounded animate-pulse mb-6" />
-                 <div className="h-8 w-72 bg-white/60 rounded animate-pulse" />
-              </div>
-            ) : lines.length > 0 ? (
-              <div className="space-y-12">
-                {lines.map((line, i) => {
-                  const isActive = i === active;
-                  return (
-                    <p 
-                      key={i} 
-                      ref={el => refs.current[i] = el} 
-                      onClick={() => seek(i)} 
-                      className={`text-2xl md:text-4xl font-black cursor-pointer transition-all duration-700 leading-tight origin-left
-                        ${isActive 
-                          ? 'text-white scale-100 opacity-100 blur-0' 
-                          : 'text-white/30 opacity-40 hover:opacity-100'
-                        }`}
-                    >
-                      {line.text || '· · ·'}
-                    </p>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="space-y-6 opacity-40">
-                {plain.split('\n').map((line, i) => (
-                  <p key={i} className="text-xl font-bold transition-all duration-300">
-                    {line}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
+        {/* Right: Liquid Lyrics Content */}
+        <div
+          ref={contentRef}
+          onWheel={handleManualScroll}
+          onTouchMove={handleManualScroll}
+          className={`liquid-lyrics-content ${!isPremium ? 'blur-lg opacity-25 pointer-events-none select-none' : ''}`}
+        >
+          {loading ? (
+            <div className="ll-skeleton-wrap">
+              {[72, 54, 82, 46, 68, 60, 76].map((w, idx) => (
+                <div
+                  key={idx}
+                  className="ll-skeleton-line"
+                  style={{ width: `${w}%`, animationDelay: `${idx * 90}ms` }}
+                />
+              ))}
+            </div>
+          ) : lines.length > 0 ? (
+            lines.map((line, i) => {
+              const isPast = active > i;
+              const isActive = active === i;
+              const isFuture = active < i;
+
+              if (line.kind === 'interlude') {
+                const span = Math.max(0.5, line.endTime - line.time);
+                const ratio = isActive ? Math.max(0, Math.min(1, (currentTime - line.time) / span)) : isPast ? 1 : 0;
+                return (
+                  <div
+                    key={`interlude-${i}`}
+                    ref={(el) => { lineRefs.current[i] = el; }}
+                    onClick={() => seekToLine(i)}
+                    className={`liquid-lyrics-interlude ${isActive ? 'active' : ''} ${isPast ? 'past' : ''}`}
+                    title="Jump to section"
+                  >
+                    {[0, 1, 2].map((dotIdx) => (
+                      <span
+                        key={dotIdx}
+                        className={`ll-interlude-dot ${ratio >= (dotIdx + 0.35) / 3 ? 'lit' : ''}`}
+                      />
+                    ))}
+                  </div>
+                );
+              }
+
+              const span = Math.max(0.4, line.endTime - line.time);
+              const lineProgress = isActive
+                ? Math.max(-20, Math.min(100, ((currentTime - line.time) / span) * 120 - 10))
+                : isPast
+                  ? 100
+                  : -20;
+
+              return (
+                <button
+                  key={`line-${i}`}
+                  type="button"
+                  ref={(el) => { lineRefs.current[i] = el; }}
+                  onClick={() => seekToLine(i)}
+                  style={{ '--line-progress': lineProgress }}
+                  className={`liquid-lyrics-line ${isActive ? 'active' : ''} ${isPast ? 'past' : ''} ${isFuture ? 'future' : ''}`}
+                >
+                  {line.text}
+                </button>
+              );
+            })
+          ) : (
+            <div className="w-full flex flex-col items-center py-8">
+              {plainLines.map((text, idx) => (
+                <div key={idx} className="liquid-lyrics-line liquid-lyrics-static">
+                  {text}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* Bottom Floating Control Pill */}
+      <div className="liquid-lyrics-control-pill">
+        <button type="button" onClick={playPrev} className="ll-control-btn" title="Previous">
+          <SkipBack size={18} fill="currentColor" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsPlaying(!isPlaying)}
+          className="ll-control-btn"
+          title={isPlaying ? 'Pause' : 'Play'}
+        >
+          {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+        </button>
+        <button type="button" onClick={playNext} className="ll-control-btn" title="Next">
+          <SkipForward size={18} fill="currentColor" />
+        </button>
+
+        {manualScrollPaused && active >= 0 && (
+          <>
+            <div className="ll-pill-divider" />
+            <button
+              type="button"
+              onClick={() => {
+                setManualScrollPaused(false);
+                lineRefs.current[active]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+              className="ll-control-btn ll-sync-pill"
+            >
+              <RotateCcw size={14} />
+              Sync
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
