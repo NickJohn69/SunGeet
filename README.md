@@ -10,6 +10,13 @@ SunGeet is a modern music web application built with [Next.js](https://nextjs.or
 - **Authentication:** Secure login and user management.
 - **Modern UI:** Responsive design with a focus on usability.
 
+## Background Playback
+Music keeps playing with the screen locked, with lock-screen controls (play/pause, previous/next, seek).
+- One shared `<audio>` element (`lib/audioEngine.js`) driven directly by the store.
+- The next track is resolved, and the queue extended, while the current one is still playing.
+- `/api/stream-proxy` fetches audio in 1 MB ranges to avoid upstream throttling.
+- On a phone, serve the app over **HTTPS** and use "Add to Home Screen" to install it.
+
 ## Technologies Used
 - [Next.js](https://nextjs.org/) (App Router)
 - React
@@ -77,7 +84,13 @@ package.json    # Project metadata and scripts
 - **Library:** Add tracks to your personal library for quick access.
 
 ## Deployment
-Deploy easily on [Vercel](https://vercel.com/) or your preferred platform. See [Next.js deployment docs](https://nextjs.org/docs/app/building-your-application/deploying).
+Host on a long-running Node server (VPS, Railway, Render, Fly.io) with `npm run build` and `npm start`.
+Streaming runs the `yt-dlp` binary and holds connections open for the length of a song, which
+serverless platforms generally don't support. Set `YTDLP_PATH` to use a system-installed copy, and keep
+it up to date. YouTube may also block requests from data-center IP addresses.
+
+> **Before publishing:** streaming YouTube audio this way is against YouTube's Terms of Service, and the
+> music is copyrighted. A public or commercial release needs a licensed music source.
 
 ## Contributing
 Contributions are welcome! Please open issues or submit pull requests for improvements and bug fixes.

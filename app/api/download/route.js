@@ -20,7 +20,9 @@ export async function GET(request) {
   const id = searchParams.get('id')?.trim();
   const title = searchParams.get('title') || id;
 
-  if (!id) return NextResponse.json({ error: 'Video ID required' }, { status: 400 });
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) {
+    return NextResponse.json({ error: 'A valid video ID is required' }, { status: 400 });
+  }
 
   try {
     const youtube = await getYT();
@@ -45,15 +47,12 @@ export async function GET(request) {
       headers: {
         'Content-Type': mimeType,
         'Content-Disposition': `attachment; filename="${encodeURIComponent(title)}.${ext}"`,
-        'Content-Length': streamRes.headers.get('Content-Length') || '',
+        ...(streamRes.headers.get('Content-Length') && { 'Content-Length': streamRes.headers.get('Content-Length') }),
       }
     });
 
   } catch (error) {
     console.error("Download error:", error);
-    return NextResponse.json({ 
-      error: 'Failed to download', 
-      details: error.message 
-    }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to download' }, { status: 500 });
   }
 }

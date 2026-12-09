@@ -81,7 +81,7 @@ export default function PlansPage() {
   ];
 
   return (
-    <div className="animate-fade-in bg-black min-h-screen text-white pb-32">
+    <div className="animate-fade-in min-h-screen text-white pb-32">
       <div className="px-8 pt-12 max-w-5xl mx-auto">
 
         {/* Header */}

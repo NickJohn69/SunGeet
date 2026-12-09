@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "sungeet", "runtimeExecutable": "npx", "runtimeArgs": ["next", "start", "-p", "3217"], "port": 3217 }
+  ]
+}

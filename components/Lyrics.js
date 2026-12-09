@@ -9,6 +9,9 @@ import {
 import useStore from '../store/useStore';
 import useAuthStore from '../store/authStore';
 import PremiumGuard from './PremiumGuard';
+import SeekBar from './SeekBar';
+import usePlayback from '../store/usePlaybackStore';
+import { next, previous, seek, togglePlay } from '../lib/audioEngine';
 import '../app/liquid-lyrics.css';
 
 const INTERLUDE_MIN_GAP_SEC = 4.5;
@@ -88,22 +91,12 @@ const parseLRC = (str) => {
   return timeline;
 };
 
-const formatTime = (time) => {
-  if (!time || !Number.isFinite(time) || time < 0) return '0:00';
-  const minutes = Math.floor(time / 60);
-  const seconds = Math.floor(time % 60);
-  return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
-};
-
 export default function Lyrics() {
   const {
     currentSong,
     isLyricsMode,
     toggleLyricsMode,
     isPlaying,
-    setIsPlaying,
-    playNext,
-    playPrev,
     volume,
     setVolume,
     shuffle,
@@ -118,37 +111,16 @@ export default function Lyrics() {
   const [lines, setLines] = useState([]);
   const [plain, setPlain] = useState('');
   const [loading, setLoading] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  // Only subscribe to the clock while the panel is actually open.
+  const currentTime = usePlayback((s) => (isLyricsMode ? s.currentTime : 0));
   const [fontScale, setFontScale] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [manualScrollPaused, setManualScrollPaused] = useState(false);
 
-  // Scrubber preview state
-  const [isScrubbing, setIsScrubbing] = useState(false);
-  const [hoverRatio, setHoverRatio] = useState(null);
-  const [scrubTime, setScrubTime] = useState(0);
-
   const panelRef = useRef(null);
   const contentRef = useRef(null);
   const lineRefs = useRef([]);
-  const progressTrackRef = useRef(null);
   const manualScrollTimerRef = useRef(null);
-  const isScrubbingRef = useRef(false);
-
-  // Sync time updates from Player.js
-  useEffect(() => {
-    const handler = (e) => {
-      if (!isScrubbingRef.current) {
-        setCurrentTime(e.detail.currentTime || 0);
-      }
-      if (e.detail.duration && Number.isFinite(e.detail.duration)) {
-        setDuration(e.detail.duration);
-      }
-    };
-    window.addEventListener('playerTimeUpdate', handler);
-    return () => window.removeEventListener('playerTimeUpdate', handler);
-  }, []);
 
   // Binary search active lyric line
   const active = useMemo(() => {
@@ -186,7 +158,6 @@ export default function Lyrics() {
       setPlain('');
       setManualScrollPaused(false);
       setGuardDismissed(false);
-      setDuration(currentSong.durationSeconds || 0);
       try {
         const res = await fetch(
           `/api/lyrics?title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`
@@ -224,55 +195,10 @@ export default function Lyrics() {
     }
   }, []);
 
-  const dispatchSeek = useCallback((time) => {
-    if (!Number.isFinite(time)) return;
-    setCurrentTime(time);
-    window.dispatchEvent(new CustomEvent('lyricsSeek', { detail: { time } }));
-  }, []);
-
   const seekToLine = (idx) => {
     if (idx < 0 || idx >= lines.length) return;
     setManualScrollPaused(false);
-    dispatchSeek(lines[idx].time);
-  };
-
-  // Interactive progress bar pointer handling
-  const computeRatioFromClientX = (clientX) => {
-    const track = progressTrackRef.current;
-    if (!track) return 0;
-    const rect = track.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-  };
-
-  const handleTrackPointerDown = (e) => {
-    const ratio = computeRatioFromClientX(e.clientX);
-    const maxDur = duration > 0 ? duration : 100;
-    const target = ratio * maxDur;
-    isScrubbingRef.current = true;
-    setIsScrubbing(true);
-    setHoverRatio(ratio);
-    setScrubTime(target);
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-
-  const handleTrackPointerMove = (e) => {
-    const ratio = computeRatioFromClientX(e.clientX);
-    const maxDur = duration > 0 ? duration : 100;
-    setHoverRatio(ratio);
-    if (isScrubbingRef.current) {
-      setScrubTime(ratio * maxDur);
-    }
-  };
-
-  const handleTrackPointerUp = (e) => {
-    if (!isScrubbingRef.current) return;
-    const ratio = computeRatioFromClientX(e.clientX);
-    const maxDur = duration > 0 ? duration : 100;
-    const target = ratio * maxDur;
-    isScrubbingRef.current = false;
-    setIsScrubbing(false);
-    dispatchSeek(target);
+    seek(lines[idx].time);
   };
 
   const handleManualScroll = () => {
@@ -292,12 +218,6 @@ export default function Lyrics() {
 
   const isPremium = userPlan === 'premium';
   const showGuard = !isPremium && !guardDismissed;
-  const effectiveTime = isScrubbing ? scrubTime : currentTime;
-  const maxDur = duration > 0 ? duration : 100;
-  const progressPct = Math.max(0, Math.min(100, (effectiveTime / maxDur) * 100));
-  const previewPct = hoverRatio !== null ? hoverRatio * 100 : progressPct;
-  const previewSeconds = hoverRatio !== null ? hoverRatio * maxDur : effectiveTime;
-
   return (
     <div
       ref={panelRef}
@@ -395,7 +315,7 @@ export default function Lyrics() {
             </button>
             <button
               type="button"
-              onClick={playPrev}
+              onClick={previous}
               className="ll-song-card-btn"
               title="Previous"
             >
@@ -403,7 +323,7 @@ export default function Lyrics() {
             </button>
             <button
               type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
+              onClick={togglePlay}
               className="ll-song-card-btn ll-song-card-play"
               title={isPlaying ? 'Pause' : 'Play'}
             >
@@ -411,7 +331,7 @@ export default function Lyrics() {
             </button>
             <button
               type="button"
-              onClick={playNext}
+              onClick={next}
               className="ll-song-card-btn"
               title="Next"
             >
@@ -429,38 +349,7 @@ export default function Lyrics() {
 
           {/* Interactive Timeline Scrubber */}
           <div className="ll-song-card-progress">
-            <span className="ll-card-time">{formatTime(effectiveTime)}</span>
-            <div
-              ref={progressTrackRef}
-              onPointerDown={handleTrackPointerDown}
-              onPointerMove={handleTrackPointerMove}
-              onPointerUp={handleTrackPointerUp}
-              onPointerLeave={() => { if (!isScrubbingRef.current) setHoverRatio(null); }}
-              className={`ll-card-progress-track ${isScrubbing ? 'll-previewing' : ''}`}
-              role="slider"
-              aria-label="Seek timeline"
-              aria-valuemin={0}
-              aria-valuemax={maxDur}
-              aria-valuenow={effectiveTime}
-            >
-              <div className="ll-card-progress-bg">
-                <div
-                  className="ll-card-progress-fill"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <div
-                className="ll-card-progress-thumb"
-                style={{ left: `${progressPct}%` }}
-              />
-              <div
-                className="ll-card-preview-time"
-                style={{ left: `${previewPct}%` }}
-              >
-                {formatTime(previewSeconds)}
-              </div>
-            </div>
-            <span className="ll-card-time right">{formatTime(duration)}</span>
+            <SeekBar className="w-full" />
           </div>
 
           <div className="ll-song-card-info">
@@ -469,7 +358,7 @@ export default function Lyrics() {
           </div>
 
           {/* Subtle Volume Bar on Desktop */}
-          <div className="hidden md:flex items-center gap-2.5 px-5 pb-4 opacity-70 hover:opacity-100 transition-opacity">
+          <div className="hidden [@media(pointer:fine)]:md:flex items-center gap-2.5 px-5 pb-4 opacity-70 hover:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={() => setVolume(volume > 0 ? 0 : 1)}
@@ -568,18 +457,18 @@ export default function Lyrics() {
 
       {/* Bottom Floating Control Pill */}
       <div className="liquid-lyrics-control-pill">
-        <button type="button" onClick={playPrev} className="ll-control-btn" title="Previous">
+        <button type="button" onClick={previous} className="ll-control-btn" title="Previous">
           <SkipBack size={18} fill="currentColor" />
         </button>
         <button
           type="button"
-          onClick={() => setIsPlaying(!isPlaying)}
+          onClick={togglePlay}
           className="ll-control-btn"
           title={isPlaying ? 'Pause' : 'Play'}
         >
           {isPlaying ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
         </button>
-        <button type="button" onClick={playNext} className="ll-control-btn" title="Next">
+        <button type="button" onClick={next} className="ll-control-btn" title="Next">
           <SkipForward size={18} fill="currentColor" />
         </button>
 

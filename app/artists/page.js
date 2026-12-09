@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Search as SearchIcon, User, Play, ChevronRight, Music, Loader2 } from 'lucide-react';
-import useStore from '../../store/useStore';
 import { getTopArtists } from '../../store/useStore';
+import { SongRow, rowGrid } from '../../components/ui';
 
 export default function ArtistsPage() {
   const [query, setQuery] = useState('');
@@ -13,7 +13,6 @@ export default function ArtistsPage() {
   const [artistSongs, setArtistSongs] = useState([]);
   const [loadingSongs, setLoadingSongs] = useState(false);
   
-  const { setCurrentSong, setPlaylist, currentSong, isPlaying, setIsPlaying } = useStore();
 
   const topArtists = getTopArtists(10);
 
@@ -24,7 +23,7 @@ export default function ArtistsPage() {
       // Use the new artist search type to get real artist profile pictures
       const res = await fetch(`/api/search?q=${encodeURIComponent(artistName)}&type=artist`);
       const data = await res.json();
-      setArtists(data);
+      setArtists(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Artist search failed:', err);
     } finally {
@@ -64,7 +63,7 @@ export default function ArtistsPage() {
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(name + " songs")}`);
       const data = await res.json();
-      setArtistSongs(data);
+      setArtistSongs(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Songs fetch failed:', err);
     } finally {
@@ -72,22 +71,10 @@ export default function ArtistsPage() {
     }
   };
 
-  const playArtistSongs = (song, allSongs) => {
-    if (currentSong?.id === song.id) {
-      setIsPlaying(!isPlaying);
-    } else {
-      setPlaylist(allSongs);
-      setCurrentSong(song);
-      if (typeof window !== 'undefined' && window._sunGeetDirectPlay) {
-        window._sunGeetDirectPlay(song.id);
-      }
-    }
-  };
-
   return (
-    <div className="px-8 pb-32 animate-fade-in bg-black min-h-screen text-white">
-      <div className="pt-12 mb-10 flex items-center justify-between">
-         <h1 className="text-[44px] font-black tracking-tight leading-none">Artists</h1>
+    <div className="px-4 sm:px-6 lg:px-8 pb-8 animate-fade-in text-white">
+      <div className="pt-6 lg:pt-10 mb-8 flex flex-wrap items-center justify-between gap-3">
+         <h1 className="text-4xl lg:text-5xl font-black tracking-tight leading-none">Artists</h1>
          {selectedArtist && (
            <button 
              onClick={() => setSelectedArtist(null)}
@@ -107,7 +94,7 @@ export default function ArtistsPage() {
             <SearchIcon size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 group-focus-within:text-white/60 transition-colors" />
             <input
               type="text"
-              className="w-full pl-12 pr-4 py-3 bg-[#1c1c1e] border border-white/5 rounded-xl text-lg text-white placeholder:text-white/20 focus:outline-none focus:bg-[#2c2c2e] transition-all"
+              className="glass-field w-full pl-12 pr-4 py-3 rounded-full text-base text-white placeholder:text-white/35"
               placeholder="Search for an artist..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -120,7 +107,7 @@ export default function ArtistsPage() {
                <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Searching Artists...</p>
              </div>
           ) : artists.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
               {artists.map((artist) => (
                 <div 
                   key={artist.id}
@@ -141,7 +128,7 @@ export default function ArtistsPage() {
           ) : (
             <div className="animate-fade-in">
                <h2 className="text-xl font-bold mb-6 text-white/40 uppercase tracking-widest text-xs">Recently Listened Artists</h2>
-               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
+               <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
                  {topArtistsData.length > 0 ? topArtistsData.map((artist) => (
                    <div 
                      key={artist.name}
@@ -183,7 +170,7 @@ export default function ArtistsPage() {
               </div>
               <div className="text-center md:text-left">
                  <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#fa2d48] mb-2">Artist Profile</p>
-                 <h2 className="text-5xl md:text-7xl font-black tracking-tighter mb-4">{selectedArtist.name}</h2>
+                 <h2 className="text-4xl md:text-6xl font-black tracking-tighter mb-4 break-words">{selectedArtist.name}</h2>
                  <p className="text-white/40 font-bold">{artistSongs.length} Songs on SunGeet</p>
               </div>
            </div>
@@ -194,28 +181,8 @@ export default function ArtistsPage() {
                <p className="text-white/40 text-xs font-bold uppercase tracking-widest">Fetching Discography...</p>
              </div>
            ) : (
-             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-8 gap-y-4">
-                {artistSongs.map((song) => {
-                  const isCurrent = currentSong?.id === song.id;
-                  return (
-                    <div 
-                      key={song.id} 
-                      className="flex items-center gap-4 group cursor-pointer py-2 border-b border-white/5 hover:bg-white/5 px-2 rounded-lg transition-colors"
-                      onClick={() => playArtistSongs(song, artistSongs)}
-                    >
-                      <div className="relative w-12 h-12 flex-shrink-0 rounded-lg overflow-hidden bg-white/5">
-                        <img src={song.thumbnail} className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <Play size={16} fill="white" />
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0 pr-4">
-                        <h3 className={`text-sm font-bold truncate leading-tight ${isCurrent ? 'text-[#fa2d48]' : 'text-white'}`}>{song.title}</h3>
-                        <p className="text-xs font-semibold text-white/40 truncate mt-1">{song.author}</p>
-                      </div>
-                    </div>
-                  );
-                })}
+             <div className={rowGrid}>
+               {artistSongs.map((song, i) => <SongRow key={song.id} song={song} list={artistSongs} index={i} />)}
              </div>
            )}
         </div>

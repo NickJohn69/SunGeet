@@ -7,9 +7,9 @@ export default function PremiumGuard({ isOpen, onClose, featureName }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/80 backdrop-blur-xl animate-fade-in">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl animate-fade-in text-white">
       <div 
-        className="bg-[#1c1c1e] border border-white/10 rounded-[2.5rem] w-full max-w-sm overflow-hidden shadow-2xl relative"
+        className="liquid-glass liquid-glass-strong rounded-[2.5rem] w-full max-w-sm animate-slide-up"
         onClick={e => e.stopPropagation()}
       >
         <button 

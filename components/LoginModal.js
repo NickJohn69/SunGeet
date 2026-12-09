@@ -63,11 +63,11 @@ export default function LoginModal({ isOpen, onClose }) {
 
   return (
     <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in" 
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" 
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-sm bg-[#1c1c1e] border border-white/10 rounded-[2rem] overflow-hidden shadow-2xl transition-all" 
+        className="w-full max-w-sm liquid-glass liquid-glass-strong rounded-[2rem] overflow-hidden text-white animate-slide-up" 
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}

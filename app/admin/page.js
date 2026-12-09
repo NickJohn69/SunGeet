@@ -143,7 +143,7 @@ export default function AdminDashboard() {
   if (!mounted || !isSuperAdmin()) return null;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0c] text-white p-6 lg:p-12 animate-fade-in pb-36">
+    <div className="min-h-screen text-white p-6 lg:p-12 animate-fade-in pb-36">
       <div className="max-w-7xl mx-auto space-y-10">
 
         {/* ── Top Header ────────────────────────────────────────── */}
@@ -199,7 +199,7 @@ export default function AdminDashboard() {
           <>
             {/* ── Metric Cards Grid ──────────────────────────────── */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Total Accounts</span>
                   <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center"><Users size={18} /></div>
@@ -210,7 +210,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 relative overflow-hidden group hover:border-[#fa2d48]/30 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-[#fa2d48]/30 transition-all">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Premium Subscribers</span>
                   <div className="w-9 h-9 rounded-xl bg-[#fa2d48]/10 text-[#fa2d48] flex items-center justify-center"><Crown size={18} /></div>
@@ -221,7 +221,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Free Tier</span>
                   <div className="w-9 h-9 rounded-xl bg-white/5 text-white/60 flex items-center justify-center"><Zap size={18} /></div>
@@ -230,7 +230,7 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-white/40 mt-2">Standard access</p>
               </div>
 
-              <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Playlists Created</span>
                   <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center"><ListMusic size={18} /></div>
@@ -245,7 +245,7 @@ export default function AdminDashboard() {
 
               {/* User Management Section (2 cols) */}
               <div className="lg:col-span-2 space-y-6">
-                <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 lg:p-8 space-y-6">
+                <div className="glass-tile rounded-3xl p-6 lg:p-8 space-y-6">
 
                   {/* Header & Controls */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -411,7 +411,7 @@ export default function AdminDashboard() {
               <div className="space-y-6">
 
                 {/* Instant Plan Upgrade */}
-                <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 space-y-4">
+                <div className="glass-tile rounded-3xl p-6 space-y-4">
                   <h3 className="text-base font-bold flex items-center gap-2">
                     <UserCheck size={18} className="text-[#fa2d48]" /> Grant Premium
                   </h3>
@@ -445,7 +445,7 @@ export default function AdminDashboard() {
                 </div>
 
                 {/* Plan Distribution Breakdown */}
-                <div className="bg-[#121215] border border-white/5 rounded-3xl p-6 space-y-4">
+                <div className="glass-tile rounded-3xl p-6 space-y-4">
                   <h3 className="text-base font-bold flex items-center gap-2">
                     <Crown size={18} className="text-[#fa2d48]" /> Plan Distribution
                   </h3>

@@ -1,26 +1,22 @@
 {
+  "id": "/",
   "name": "SunGeet Music",
   "short_name": "SunGeet",
-  "description": "Listen to your favorite music offline.",
+  "description": "Stream music, follow synced lyrics and build your own playlists.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#18181b",
-  "orientation": "portrait",
+  "background_color": "#07060b",
+  "theme_color": "#07060b",
   "categories": ["music", "entertainment"],
-  "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "/icon.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Search", "url": "/search" },
+    { "name": "Playlists", "url": "/playlists" }
   ]
 }

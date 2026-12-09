@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import useAuthStore from '../store/authStore';
 import { Search as SearchIcon, LogIn, ArrowRight, Settings, LogOut, X, User as UserIcon, Check, Loader2, Key, Crown, ShieldCheck, Menu } from 'lucide-react';
-import useStore from '../store/useStore';
+import useStore, { recordQuery } from '../store/useStore';
 import LoginModal from './LoginModal';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -35,7 +35,8 @@ export default function Navigation() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (!query.trim()) return;
-    router.push(`/search?q=${encodeURIComponent(query)}`);
+    recordQuery(query);
+    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
   };
 
   const handleUpdateName = async (e) => {
@@ -68,19 +69,20 @@ export default function Navigation() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 px-6 py-4 bg-black/80 backdrop-blur-lg border-b border-white/5">
-        <div className="flex items-center justify-between gap-6 max-w-7xl mx-auto">
+      <header className="sticky top-0 z-30 px-3 lg:px-6 pt-[calc(var(--safe-t)+0.75rem)] pb-1">
+        <div className="liquid-glass flex items-center justify-between gap-3 sm:gap-6 max-w-7xl mx-auto rounded-full pl-4 pr-2 py-2">
           
           {/* Mobile Menu Toggle - Hidden on PC */}
           <button 
             onClick={toggleSidebar}
-            className="p-2 lg:hidden text-white/40 hover:text-white -ml-2"
+            aria-label="Menu"
+            className="p-2 lg:hidden text-white/60 hover:text-white -ml-2"
           >
             {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
 
           {/* Search bar */}
-          <div className="flex-1 max-w-xl relative group">
+          <div className="flex-1 min-w-0 max-w-xl relative group">
             <SearchIcon
               size={18}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 group-focus-within:text-[#fa2d48] transition-colors pointer-events-none z-10"
@@ -90,14 +92,16 @@ export default function Navigation() {
                 type="text"
                 autoComplete="off"
                 autoCorrect="off"
-                className="w-full pl-12 pr-12 py-3 bg-white/5 border border-white/5 rounded-2xl text-sm text-white placeholder:text-white/20 focus:outline-none focus:bg-white/10 focus:border-[#fa2d48]/40 transition-all"
-                placeholder="Search songs..."
+                aria-label="Search songs"
+                className="glass-field w-full pl-11 pr-10 sm:pr-12 py-2.5 rounded-full text-base sm:text-sm text-white placeholder:text-white/35"
+                placeholder="Search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
               <button 
                 type="submit"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-[#fa2d48] rounded-xl text-white opacity-0 group-focus-within:opacity-100 sm:group-hover:opacity-100 transition-all active:scale-90"
+                aria-label="Search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center accent-fill rounded-full text-white opacity-0 group-focus-within:opacity-100 sm:group-hover:opacity-100 transition-all active:scale-90"
               >
                  <ArrowRight size={18} />
               </button>
@@ -148,8 +152,8 @@ export default function Navigation() {
                 {/* Profile Dropdown */}
                 {isProfileDropdownOpen && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
-                    <div className="absolute right-0 mt-3 w-56 bg-[#1c1c1e] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-fade-in">
+                    <div className="fixed -inset-[200vmax] z-40" onClick={() => setIsProfileDropdownOpen(false)} />
+                    <div className="liquid-glass liquid-glass-strong !absolute right-0 mt-3 w-56 rounded-3xl z-50 animate-slide-up">
                         <div className="px-5 py-4 border-b border-white/5">
                            <div className="flex items-center justify-between mb-1">
                               <p className="text-[10px] font-black uppercase tracking-widest text-white/20">Signed in as</p>
@@ -181,7 +185,7 @@ export default function Navigation() {
               mounted && (
                 <button
                   onClick={() => setIsLoginOpen(true)}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-white text-black text-xs font-black tracking-widest uppercase rounded-full hover:bg-white/90 active:scale-95 transition-all shadow-xl"
+                  className="flex items-center gap-2 px-4 sm:px-6 py-2.5 whitespace-nowrap bg-white text-black text-[10px] sm:text-xs font-black sm:tracking-widest uppercase rounded-full hover:bg-white/90 active:scale-95 transition-all shadow-xl"
                 >
                   Sign In
                 </button>
@@ -193,9 +197,9 @@ export default function Navigation() {
 
       {/* Settings Modal - Optimized Minimal UI */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in text-white" onClick={() => setIsSettingsOpen(false)}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-white" onClick={() => setIsSettingsOpen(false)}>
            <div 
-             className="bg-[#1c1c1e] border border-white/10 rounded-[2rem] w-full max-w-sm overflow-hidden shadow-2xl"
+             className="liquid-glass liquid-glass-strong rounded-[2rem] w-full max-w-sm animate-slide-up"
              onClick={e => e.stopPropagation()}
            >
               <div className="px-6 py-5 border-b border-white/5 flex items-center justify-between">

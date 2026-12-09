@@ -43,6 +43,7 @@ export default function Sidebar() {
 
   const navItems = [
     { name: 'Home', icon: Home, href: '/' },
+    { name: 'Search', icon: Search, href: '/search' },
     { name: 'Artists', icon: User, href: '/artists' },
     { name: 'New', icon: Music, href: '/new' },
     { name: 'Radio', icon: Radio, href: '/radio' },
@@ -55,24 +56,25 @@ export default function Sidebar() {
       {/* Mobile Overlay */}
       {isSidebarOpen && (
         <div 
-          className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm lg:hidden animate-fade-in"
+          className="fixed inset-0 z-[100] bg-black/60 lg:hidden animate-fade-in"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
     <aside 
       className={`
-        fixed inset-y-0 left-0 z-[101] bg-black border-r border-white/5 flex flex-col h-screen py-6
+        liquid-glass liquid-glass-strong !fixed inset-y-2 left-2 z-[101] flex flex-col shrink-0 rounded-[2rem] py-6 pt-[calc(var(--safe-t)+1.5rem)]
         transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]
-        lg:relative lg:translate-x-0
-        ${isSidebarOpen ? 'w-64 px-4 translate-x-0 opacity-100' : 'w-0 lg:w-20 px-0 lg:px-3 -translate-x-full lg:translate-x-0 lg:opacity-100 opacity-0 pointer-events-none lg:pointer-events-auto'}
+        lg:!relative lg:inset-auto lg:z-10 lg:my-3 lg:ml-3 lg:pt-6 lg:translate-x-0
+        ${isSidebarOpen ? 'w-64 px-4 translate-x-0 opacity-100' : 'w-64 lg:w-20 px-3 -translate-x-[110%] lg:translate-x-0 lg:opacity-100 opacity-0 pointer-events-none lg:pointer-events-auto'}
       `}
     >
       {/* Dynamic Collapse Button (Desktop Only) */}
       {mounted && isSidebarOpen !== undefined && (
         <button 
           onClick={() => setSidebarOpen(!isSidebarOpen)}
-          className="hidden lg:flex absolute -right-3 top-24 w-6 h-6 bg-[#fa2d48] rounded-full items-center justify-center text-white shadow-lg hover:scale-110 transition-all z-[110]"
+          aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          className="hidden lg:flex absolute -right-3 top-24 w-6 h-6 accent-fill rounded-full items-center justify-center text-white shadow-lg hover:scale-110 transition-all z-[110]"
         >
           {isSidebarOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
         </button>
@@ -97,10 +99,11 @@ export default function Sidebar() {
             <Link
               key={item.name}
               href={item.href}
+              onClick={() => window.innerWidth < 1024 && setSidebarOpen(false)}
               title={!isSidebarOpen ? item.name : ""}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${isActive ? 'text-[#fa2d48] bg-white/5' : 'text-white/30 hover:text-white hover:bg-white/5'} ${!isSidebarOpen && 'lg:justify-center lg:px-0'}`}
+              className={`flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold border transition-all hover:translate-x-0.5 ${isActive ? 'text-white bg-white/[0.11] border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]' : 'border-transparent text-white/50 hover:text-white hover:bg-white/[0.06]'} ${!isSidebarOpen && 'lg:justify-center lg:px-0'}`}
             >
-              <item.icon size={22} className={`flex-shrink-0 ${isActive ? 'text-[#fa2d48]' : 'text-white/20'}`} />
+              <item.icon size={22} className={`flex-shrink-0 ${isActive ? 'text-[#ff6b81]' : 'text-white/40'}`} />
               {isSidebarOpen && <span className="truncate animate-in fade-in slide-in-from-left-2 duration-500">{item.name}</span>}
             </Link>
           );

@@ -41,10 +41,10 @@ export default function LibraryPage() {
           {tracks.map((track) => {
             const isCurrent = currentSong?.id === track.id;
             return (
-              <div key={track.id} className="group bg-[#181818] hover:bg-[#282828] rounded p-3 transition-colors cursor-pointer">
+              <div key={track.id} className="group glass-tile rounded-3xl p-3 transition-colors cursor-pointer">
                 <div className="relative aspect-square rounded mb-2 shadow-lg">
                   <img src={track.thumbnail} alt={track.title} className="w-full h-full object-cover rounded" />
-                  <button onClick={() => play(track)} className="absolute bottom-1 right-1 w-8 h-8 flex items-center justify-center bg-[#1db954] rounded-full opacity-0 group-hover:opacity-100 transition-all hover:scale-105">
+                  <button onClick={() => play(track)} className="absolute bottom-1 right-1 w-8 h-8 flex items-center justify-center bg-white rounded-full opacity-0 group-hover:opacity-100 transition-all hover:scale-105">
                     {isCurrent && isPlaying ? <Pause size={14} fill="black" className="text-black" /> : <Play size={14} fill="black" className="text-black ml-0.5" />}
                   </button>
                 </div>

@@ -12,29 +12,36 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-accent: #3b82f6;
-  --color-accent-hover: #2563eb;
+  --color-accent: #fa2d48;
+  --color-accent-2: #9b4dff;
 }
 
 @layer base {
   :root {
-    --background: #000000;
+    --background: #07060b;
     --foreground: #ffffff;
-    --card: #1c1c1e;
+    --card: #17151f;
     --card-foreground: #ffffff;
-    --primary: #fa2d48; /* Apple Music Red */
+    --primary: #fa2d48;
     --primary-foreground: #ffffff;
-    --muted: #1c1c1e;
-    --muted-foreground: #8e8e93;
-    --border: #2c2c2e;
+    --muted: #17151f;
+    --muted-foreground: #9b98a8;
+    --border: rgba(255, 255, 255, 0.1);
     --destructive: #ff453a;
     --destructive-foreground: #ffffff;
+    --tabbar-h: 4rem;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
   }
-}
 
-@layer base {
   * {
     border-color: var(--border);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
   }
 
   body {
@@ -45,93 +52,245 @@
     letter-spacing: -0.01em;
   }
 
-  button, 
-  a, 
+  button,
+  a,
   [role="button"],
   input[type="range"] {
-    cursor: pointer !important;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }
 
-/* Glassmorphism effects */
-.glass {
-  background: rgba(24, 24, 27, 0.7);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+/* ── Liquid glass ─────────────────────────────────────────────
+   The blur sits on ::before so that dropdowns nested inside a glass
+   surface can still blur the page behind them. */
+@layer components {
+  .liquid-glass {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+      inset 0 0 22px rgba(255, 255, 255, 0.025),
+      0 18px 50px -12px rgba(0, 0, 0, 0.55);
+  }
+
+  .liquid-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.015) 70%, rgba(255, 255, 255, 0.07)),
+      rgba(20, 17, 30, 0.55);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
+  }
+
+  .liquid-glass-strong::before {
+    background:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0.05)),
+      rgba(19, 16, 28, 0.86);
+  }
+
+  /* Cheap glass for lists and cards: no backdrop blur, so scrolling stays smooth. */
+  .glass-tile {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .glass-tile:hover {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .glass-field {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .glass-field:focus {
+    outline: none;
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(250, 45, 72, 0.6);
+    box-shadow: 0 0 0 4px rgba(250, 45, 72, 0.16);
+  }
+
+  .accent-fill {
+    background: linear-gradient(135deg, #fa2d48, #c53bb0 55%, #9b4dff);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 30px -8px rgba(250, 45, 72, 0.6);
+  }
+
+  .accent-text {
+    background: linear-gradient(100deg, #ff6b81, #e45bd0 50%, #a97bff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Light sweeping across a surface on hover */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+    transform: translateX(-120%);
+    transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  @media (hover: hover) {
+    .sheen:hover::after,
+    .group:hover .sheen::after {
+      transform: translateX(120%);
+    }
+  }
 }
 
-.glass-dark {
-  background: rgba(9, 9, 11, 0.8);
-  backdrop-filter: blur(20px);
+/* ── Ambient background ──────────────────────────────────────── */
+.aurora {
+  position: absolute;
+  border-radius: 9999px;
+  width: 70vmax;
+  height: 70vmax;
+  will-change: transform;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
+.aurora-1 {
+  top: -30vmax;
+  left: -20vmax;
+  background: radial-gradient(closest-side, rgba(250, 45, 72, 0.3), transparent);
+  animation: drift 26s ease-in-out infinite alternate;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+.aurora-2 {
+  top: 5vmax;
+  right: -35vmax;
+  background: radial-gradient(closest-side, rgba(155, 77, 255, 0.3), transparent);
+  animation: drift 32s ease-in-out infinite alternate-reverse;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-  border-radius: 10px;
+.aurora-3 {
+  bottom: -40vmax;
+  left: 10vmax;
+  background: radial-gradient(closest-side, rgba(40, 140, 255, 0.18), transparent);
+  animation: drift 38s ease-in-out infinite alternate;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(8vmax, 6vmax, 0) scale(1.15); }
 }
 
-/* Range Input Styling */
-input[type=range] {
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
-  height: 4px;
+/* ── Animations ──────────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-input[type=range]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  height: 14px;
-  width: 14px;
-  border-radius: 50%;
-  background: white;
-  margin-top: -5px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-  border: none;
-}
-
-input[type=range]::-webkit-slider-runnable-track {
-  width: 100%;
-  height: 4px;
-  background: #27272a;
-  border-radius: 10px;
-}
-
-/* Animations */
 @keyframes slideUp {
-  from { transform: translateY(10px); opacity: 0; }
+  from { transform: translateY(14px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 
-.animate-slide-up {
-  animation: slideUp 0.4s ease-out forwards;
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
 }
 
-.song-card-shadow {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+.animate-fade-in { animation: fadeIn 0.35s ease-out both; }
+/* `backwards` so no transform lingers and traps fixed-position children. */
+.animate-slide-up { animation: slideUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+.eq-bar {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite;
 }
 
-.song-card-shadow:hover {
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+/* ── Volume slider ───────────────────────────────────────────── */
+input[type="range"].glass-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
 }
 
-/* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+input[type="range"].glass-range::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 99px;
+  background: linear-gradient(to right, #fff var(--value), rgba(255, 255, 255, 0.18) var(--value));
 }
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+
+input[type="range"].glass-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+input[type="range"].glass-range::-moz-range-track {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+input[type="range"].glass-range::-moz-range-progress {
+  height: 5px;
+  border-radius: 99px;
+  background: #fff;
+}
+
+input[type="range"].glass-range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* ── Scrollbars ──────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass::before {
+    background: #17151f;
+    backdrop-filter: none;
+  }
 }

@@ -92,12 +92,13 @@ function getPersonalisedQueries() {
   });
 
   // If we have nothing yet, fall back to generic
+  const year = new Date().getFullYear();
   if (queries.length === 0) {
-    return ['new music releases 2024', 'popular hits 2024', 'latest trending songs'];
+    return [`new music releases ${year}`, `popular hits ${year}`, 'latest trending songs'];
   }
 
   // Always add one trending query to keep things fresh
-  queries.push('trending music 2024');
+  queries.push(`trending music ${year}`);
 
   // Deduplicate & cap at 5 to keep API calls reasonable
   return [...new Set(queries)].slice(0, 5);
@@ -121,6 +122,24 @@ const useStore = create(
       userPlaylists: [],
       isSidebarOpen: false, // Default to false for better mobile-first behavior
       _autoPlayLock: false, // Prevents concurrent auto-play fetches
+      shuffleNextId: null, // Chosen ahead of time so it can be preloaded
+      isNowPlayingOpen: false,
+      pickerSong: null, // Song waiting to be added to a playlist
+      
+      setNowPlayingOpen: (isOpen) => set({ isNowPlayingOpen: isOpen }),
+      openPlaylistPicker: (song) => set({ pickerSong: song }),
+      closePlaylistPicker: () => set({ pickerSong: null }),
+
+      /** Play a song and queue the list it came from. Tapping the current song toggles it. */
+      playFrom: (song, list) => {
+        const { currentSong, isPlaying } = get();
+        if (currentSong?.id === song.id) {
+          set({ isPlaying: !isPlaying });
+          return;
+        }
+        if (list?.length) set({ playlist: list, shuffleNextId: null });
+        get().setCurrentSong(song);
+      },
       
       toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
       setSidebarOpen: (isOpen) => set({ isSidebarOpen: isOpen }),
@@ -264,10 +283,10 @@ const useStore = create(
         set({ userPlaylists: updatedPlaylists });
       },
 
-      toggleShuffle: () => set((state) => ({ shuffle: !state.shuffle })),
+      toggleShuffle: () => set((state) => ({ shuffle: !state.shuffle, shuffleNextId: null })),
       
       toggleRepeat: () => set((state) => {
-        const order = ['none', 'one', 'all'];
+        const order = ['none', 'all', 'one'];
         const next = order[(order.indexOf(state.repeat) + 1) % order.length];
         return { repeat: next };
       }),
@@ -286,36 +305,37 @@ const useStore = create(
       setIsPlaying: (playing) => set({ isPlaying: playing }),
       setVolume: (vol) => set({ volume: vol }),
       
+      /** The song playNext() would play, or null if the queue has run out. */
+      peekNext: () => {
+        const { currentSong, playlist, shuffle, repeat, shuffleNextId } = get();
+        if (playlist.length === 0) return null;
+        
+        if (shuffle) {
+          const others = playlist.filter(s => s.id !== currentSong?.id);
+          if (others.length === 0) return null;
+          let pick = others.find(s => s.id === shuffleNextId);
+          if (!pick) {
+            pick = others[Math.floor(Math.random() * others.length)];
+            set({ shuffleNextId: pick.id });
+          }
+          return pick;
+        }
+        
+        const index = playlist.findIndex(s => s.id === currentSong?.id);
+        if (index !== -1 && index < playlist.length - 1) return playlist[index + 1];
+        return repeat === 'all' ? playlist[0] : null;
+      },
+      
       playNext: () => {
-        const { currentSong, playlist, shuffle, repeat } = get();
-        if (playlist.length === 0) {
-          // No queue – trigger auto-play similar music
-          get().autoPlaySimilar();
+        const nextSong = get().peekNext();
+        if (!nextSong) {
+          // Reached end of queue – auto-play similar
+          if (get().repeat !== 'all') get().autoPlaySimilar();
           return;
         }
-        
-        let nextSong;
-        if (shuffle) {
-          const randomIndex = Math.floor(Math.random() * playlist.length);
-          nextSong = playlist[randomIndex];
-        } else {
-          const currentIndex = playlist.findIndex(s => s.id === (currentSong?.id || ''));
-          if (currentIndex !== -1 && currentIndex < playlist.length - 1) {
-            nextSong = playlist[currentIndex + 1];
-          } else if (repeat === 'all') {
-            nextSong = playlist[0];
-          } else {
-            // Reached end of queue – auto-play similar
-            get().autoPlaySimilar();
-            return;
-          }
-        }
-        
-        if (nextSong) {
-          set({ currentSong: nextSong, isPlaying: true });
-          recordArtist(nextSong.author);
-          recordRecentSong(nextSong);
-        }
+        set({ currentSong: nextSong, isPlaying: true, shuffleNextId: null });
+        recordArtist(nextSong.author);
+        recordRecentSong(nextSong);
       },
       
       playPrev: () => {
@@ -340,15 +360,13 @@ const useStore = create(
         }
       },
 
-      /** Auto-play similar music when queue is empty */
-      autoPlaySimilar: async () => {
+      /** Append similar songs to the queue without interrupting playback. */
+      extendQueue: async () => {
         const { currentSong, _autoPlayLock } = get();
-        if (_autoPlayLock || !currentSong) return;
+        if (_autoPlayLock || !currentSong || currentSong.localUrl) return;
 
         set({ _autoPlayLock: true });
-
         try {
-          // Search for more songs by the same artist
           const artist = currentSong.author || '';
           const query = artist && artist !== 'Unknown Artist'
             ? `${artist} songs`
@@ -356,44 +374,36 @@ const useStore = create(
 
           const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
           const data = await res.json();
+          if (!Array.isArray(data)) return;
 
-          if (!Array.isArray(data) || data.length === 0) {
-            set({ _autoPlayLock: false });
-            return;
-          }
-
-          // Filter out the song that just ended, and pick a random one from top results
-          const candidates = data.filter(s => s.id !== currentSong.id);
-          if (candidates.length === 0) {
-            set({ _autoPlayLock: false });
-            return;
-          }
-
-          // Pick randomly from top 10 to keep things interesting
-          const pick = candidates[Math.floor(Math.random() * Math.min(candidates.length, 10))];
-
-          // Set a small queue of similar songs so the next few transitions are also smooth
-          const queue = candidates.slice(0, 15);
-
-          set({
-            playlist: queue,
-            currentSong: pick,
-            isPlaying: true,
-            _autoPlayLock: false,
-          });
-
-          recordArtist(pick.author);
-          recordRecentSong(pick);
+          const { playlist } = get();
+          const base = playlist.some(s => s.id === currentSong.id) ? playlist : [currentSong];
+          const known = new Set(base.map(s => s.id));
+          const additions = data.filter(s => !known.has(s.id)).slice(0, 15);
+          if (additions.length) set({ playlist: [...base, ...additions].slice(-100) });
         } catch (err) {
-          console.error('Auto-play similar failed:', err);
+          console.error('Could not extend the queue:', err);
+        } finally {
           set({ _autoPlayLock: false });
         }
+      },
+
+      /** Fallback when the queue ran out before it could be extended. */
+      autoPlaySimilar: async () => {
+        const finished = get().currentSong?.id;
+        await get().extendQueue();
+        // The user may have picked something else while we were fetching.
+        if (get().currentSong?.id === finished && get().peekNext()) get().playNext();
       },
     }),
     {
       name: 'music-player-storage',
       partialize: (state) => ({
-        playlist: state.playlist,
+        // Imported local files use blob URLs, which don't survive a reload.
+        playlist: state.playlist.filter(s => !s.localUrl),
+        currentSong: state.currentSong?.localUrl ? null : state.currentSong,
+        shuffle: state.shuffle,
+        repeat: state.repeat,
         theme: state.theme,
         volume: state.volume
       }),

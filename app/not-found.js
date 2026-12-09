@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center bg-black text-white p-6 text-center animate-fade-in">
+    <div className="min-h-[80vh] flex flex-col items-center justify-center text-white p-6 text-center animate-fade-in">
       <h1 className="text-6xl font-black mb-4 tracking-tighter">404</h1>
       <p className="text-white/40 font-bold uppercase tracking-widest text-xs mb-8">This page got lost in the mix.</p>
       <Link 

@@ -40,8 +40,8 @@ export default function PremiumModal({ isOpen, onClose }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/95 backdrop-blur-xl animate-fade-in" onClick={onClose}>
-      <div className="w-full max-w-2xl bg-[#0c0c0d] border border-white/5 rounded-[3rem] overflow-hidden shadow-2xl relative" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/65 backdrop-blur-xl animate-fade-in" onClick={onClose}>
+      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto no-scrollbar liquid-glass liquid-glass-strong rounded-[3rem] text-white animate-slide-up" onClick={e => e.stopPropagation()}>
         
         {/* Close Button */}
         <button onClick={onClose} className="absolute top-8 right-8 p-2 bg-white/5 rounded-full text-white/40 hover:text-white transition-colors z-50">
