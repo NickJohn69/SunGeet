@@ -86,7 +86,8 @@ package.json    # Project metadata and scripts
 ## Deployment
 Host on a long-running Node server (VPS, Railway, Render, Fly.io) with `npm run build` and `npm start`.
 Streaming runs the `yt-dlp` binary and holds connections open for the length of a song, which
-serverless platforms generally don't support. Set `YTDLP_PATH` to use a system-installed copy, and keep
+serverless platforms handle poorly (on Vercel, long songs can hit the function time limit). On Linux the
+build downloads the self-contained `yt-dlp` binary (`scripts/prepare-ytdlp.mjs`). Set `YTDLP_PATH` to use a system-installed copy, and keep
 it up to date. YouTube may also block requests from data-center IP addresses.
 
 > **Before publishing:** streaming YouTube audio this way is against YouTube's Terms of Service, and the
