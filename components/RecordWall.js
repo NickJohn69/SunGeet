@@ -9,6 +9,7 @@ import { togglePlay } from '../lib/audioEngine';
 import LoginModal from './LoginModal';
 import Tabs from './aesthetic/Tabs';
 import { Notifications, Profile } from './aesthetic/Popups';
+import WallLyrics from './aesthetic/WallLyrics';
 import { useMounted } from './ui';
 import s from './RecordWall.module.css';
 
@@ -336,6 +337,12 @@ function Wall() {
     sy: heightOf(pulled) / 260 / k,
   };
   const bottom = 640 - 545; // text and player sit just above the spines
+  // Lyrics take the free wall right of the tonearm; where there is none, a
+  // short strip under the record.
+  const beside = box.width / 2 + 268;
+  const lyricsArea = box.width - beside >= 160
+    ? { left: beside, width: Math.min(260, box.width - beside - 18), top: 112, height: 276 }
+    : { left: 24, width: box.width - 48, top: 143 + 260 * k + 6, height: Math.max(44, 368 - (143 + 260 * k + 6)) };
   const name = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Guest';
   const title = song ? cleanTitle(song.title) : '';
 
@@ -392,6 +399,8 @@ function Wall() {
               )}
             </div>
           )}
+
+          {song && !closing && currentId === song.id && <WallLyrics key={song.id} song={song} style={lyricsArea} />}
 
           {song && (
             <>

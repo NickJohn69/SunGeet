@@ -17,7 +17,7 @@ import '../app/liquid-lyrics.css';
 const INTERLUDE_MIN_GAP_SEC = 4.5;
 const INTRO_INTERLUDE_MIN_SEC = 3.5;
 
-const parseLRC = (str) => {
+export const parseLRC = (str) => {
   if (!str) return [];
   const rawLines = str.split('\n');
   const parsed = [];
@@ -160,7 +160,7 @@ export default function Lyrics() {
       setGuardDismissed(false);
       try {
         const res = await fetch(
-          `/api/lyrics?title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`
+          `/api/lyrics?id=${encodeURIComponent(currentSong.id || '')}&title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`
         );
         const data = await res.json();
         if (data.syncedLyrics) {
