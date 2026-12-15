@@ -11,7 +11,7 @@ const nextConfig = {
     '/api/stream-proxy': ['./node_modules/youtube-dl-exec/bin/**/*'],
   },
   // Allow other devices on the network to access the dev server
-  allowedDevOrigins: ['10.10.28.82', '192.168.56.1', '10.10.28.*'],
+  allowedDevOrigins: ['10.10.28.82', '192.168.56.1', '10.10.28.*', '10.10.20.*'],
 };
 
 export default nextConfig;

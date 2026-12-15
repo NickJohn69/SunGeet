@@ -233,6 +233,25 @@ const useAuthStore = create(
         }
       },
 
+      updateAvatar: async (avatar) => {
+        const { data, error } = await supabase.auth.updateUser({ data: { avatar } });
+        if (error) throw new Error(formatAuthError(error));
+        set({ user: data.user });
+      },
+
+      changeEmail: async (email) => {
+        const { error } = await supabase.auth.updateUser({ email: email.trim() });
+        if (error) throw new Error(formatAuthError(error));
+      },
+
+      changePassword: async (current, next) => {
+        // Prove it's really them before changing anything.
+        const { error: wrong } = await supabase.auth.signInWithPassword({ email: get().user.email, password: current });
+        if (wrong) throw new Error('Your current password is wrong.');
+        const { error } = await supabase.auth.updateUser({ password: next });
+        if (error) throw new Error(formatAuthError(error));
+      },
+
       resetPassword: async (email) => {
         try {
           const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {

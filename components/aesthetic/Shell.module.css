@@ -114,6 +114,14 @@
   gap: 10px;
 }
 
+.me img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

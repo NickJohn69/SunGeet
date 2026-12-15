@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { ListPlus, Mic2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Bell, ListPlus, Mic2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
 import useStore from '../../store/useStore';
 import useAuthStore from '../../store/authStore';
 import usePlayback from '../../store/usePlaybackStore';
 import { next, previous, seek, togglePlay } from '../../lib/audioEngine';
-import { FONTS, ROOM, useScene } from '../RecordWall';
+import { AVATAR, FONTS, ROOM, useScene } from '../RecordWall';
+import { Notifications, Profile } from './Popups';
 import { formatTime } from '../SeekBar';
 import LoginModal from '../LoginModal';
 import Tabs from './Tabs';
@@ -84,12 +85,13 @@ function PlayerBar() {
 /** Every section except the record wall itself, projected on the same wall. */
 export default function AestheticShell({ children }) {
   const pathname = usePathname();
-  const router = useRouter();
   const scene = useScene();
   const { scale, box, size } = scene;
   const setAesthetic = useStore((st) => st.setAesthetic);
   const user = useAuthStore((st) => st.user);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [popup, setPopup] = useState(null); // 'profile' | 'bell'
+  const closePopup = useCallback(() => setPopup(null), []);
 
   // The wall's rectangle in screen pixels.
   const rect = {
@@ -109,11 +111,12 @@ export default function AestheticShell({ children }) {
       <div className={`${s.wall} ${full ? s.full : ''}`} style={full ? undefined : rect}>
         <div className={s.top}>
           <Tabs />
-          {user ? (
-            <button type="button" className={s.chip} onClick={() => router.push('/settings')}>{name}</button>
-          ) : (
-            <button type="button" className={s.chip} onClick={() => setLoginOpen(true)}>Sign in</button>
-          )}
+          <button type="button" className={s.me} onClick={() => setPopup('profile')} aria-label="Open your profile" title={name || 'Guest'}>
+            <img src={user?.user_metadata?.avatar || AVATAR} alt="" />
+          </button>
+          <button type="button" className={s.icon} onClick={() => setPopup('bell')} aria-label="Notifications">
+            <Bell size={15} />
+          </button>
           <button type="button" className={s.chip} onClick={() => setAesthetic(false)}>Classic</button>
         </div>
         <div key={pathname} className={s.body}>
@@ -122,6 +125,8 @@ export default function AestheticShell({ children }) {
         <PlayerBar />
       </div>
 
+      {popup === 'bell' && <Notifications onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
+      {popup === 'profile' && <Profile fallbackAvatar={AVATAR} onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
       <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );

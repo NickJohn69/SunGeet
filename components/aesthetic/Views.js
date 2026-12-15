@@ -350,40 +350,6 @@ function PlansView({ onSignIn }) {
   );
 }
 
-// ── Settings ────────────────────────────────────────────────
-function SettingsView() {
-  const { user, logout, updateProfile, resetPassword } = useAuthStore();
-  const [name, setName] = useState(user?.user_metadata?.display_name || '');
-  const [message, setMessage] = useState('');
-
-  const attempt = async (action, done) => {
-    setMessage('Working…');
-    try {
-      await action();
-      setMessage(done);
-    } catch (err) {
-      setMessage(err.message);
-    }
-  };
-
-  if (!user) return <Heading eyebrow="Account" title="Signed out" />;
-
-  return (
-    <>
-      <Heading eyebrow={user.email} title="Settings" />
-      <form className={s.form} onSubmit={(e) => { e.preventDefault(); attempt(() => updateProfile(name), 'Name saved.'); }}>
-        <input className={s.field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" aria-label="Profile name" />
-        <button type="submit" className={`${s.chip} ${s.solid}`}>Save</button>
-      </form>
-      <div className={s.chips}>
-        <button type="button" className={s.chip} onClick={() => attempt(() => resetPassword(user.email), 'Reset link sent to your email.')}>Reset password</button>
-        <button type="button" className={s.chip} onClick={logout}>Sign out</button>
-      </div>
-      <p className={s.sub}>{message}</p>
-    </>
-  );
-}
-
 const VIEWS = {
   '/search': SearchView,
   '/new': NewView,
@@ -391,7 +357,6 @@ const VIEWS = {
   '/artists': ArtistsView,
   '/playlists': PlaylistsView,
   '/plans': PlansView,
-  '/settings': SettingsView,
 };
 
 export default function Views({ pathname, onSignIn, children }) {

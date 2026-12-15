@@ -8,6 +8,7 @@ import usePlayback from '../store/usePlaybackStore';
 import { togglePlay } from '../lib/audioEngine';
 import LoginModal from './LoginModal';
 import Tabs from './aesthetic/Tabs';
+import { Notifications, Profile } from './aesthetic/Popups';
 import { useMounted } from './ui';
 import s from './RecordWall.module.css';
 
@@ -16,7 +17,7 @@ export const FONTS = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;
 const image = (file, width, quality) =>
   `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F${file}&w=${width}&q=${quality}`;
 export const ROOM = image('hf_20261130_090202_4d0fafbd-23da-4c57-9c79-70ab572912b6.png', 2400, 88);
-const AVATAR = image('hf_20261130_091142_4df1dac5-3f19-4814-8d95-b9e4deee83cf.png', 160, 88);
+export const AVATAR = image('hf_20261130_091142_4df1dac5-3f19-4814-8d95-b9e4deee83cf.png', 160, 88);
 
 const SHELF_SIZE = 44;
 const FEATURED_COLORS = ['#f2d312', '#d8ccb0', '#2c8c84', '#e7c2c3', '#ee4f4d', '#18181a', '#d65f2a', '#222a6c', '#d61f5b', '#b6995c', '#c5141d', '#0d0d0f'];
@@ -235,12 +236,13 @@ function Wall() {
   const [focus, setFocus] = useState(5);
   const [tip, setTip] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [popup, setPopup] = useState(null); // 'profile' | 'bell'
+  const closePopup = useCallback(() => setPopup(null), []);
 
   const currentId = useStore((st) => st.currentSong?.id);
   const error = usePlayback((st) => st.error);
   const isPlaying = useStore((st) => st.isPlaying);
   const user = useAuthStore((st) => st.user);
-  const logout = useAuthStore((st) => st.logout);
   const setAesthetic = useStore((st) => st.setAesthetic);
 
   const load = useCallback(() => {
@@ -303,7 +305,7 @@ function Wall() {
   useEffect(() => {
     // Capture phase, so these win over the player's seek shortcuts.
     const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || loginOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || loginOpen || popup) return;
       const st = useStore.getState();
       if (st.isNowPlayingOpen || st.isLyricsMode || st.pickerSong) return;
       const el = e.target;
@@ -346,13 +348,13 @@ function Wall() {
         <div className={`${s.box} ${compact ? s.compact : ''} ${closing ? s.closing : ''} ${playing ? s.playing : ''}`} style={box}>
           <header className={s.header}>
             <div className={s.user}>
-              <img className={s.avatar} src={AVATAR} alt="" />
-              <div>
-                <div className={s.name}>{name}</div>
-                <button type="button" className={s.small} onClick={user ? logout : () => setLoginOpen(true)}>
-                  {user ? '⇥  Logout' : '⇥  Sign in'}
-                </button>
-              </div>
+              <button type="button" className={s.profile} onClick={() => setPopup('profile')} aria-label="Open your profile">
+                <img className={s.avatar} src={user?.user_metadata?.avatar || AVATAR} alt="" />
+                <span>
+                  <span className={s.name}>{name}</span>
+                  <span className={s.small}>{user ? 'Edit profile' : '⇥  Sign in'}</span>
+                </span>
+              </button>
             </div>
             <div className={s.right}>
               {!compact && (
@@ -367,7 +369,9 @@ function Wall() {
               <Clock />
               <div className={s.icons}>
                 <button type="button" className={`${s.mono} ${s.classic}`} onClick={() => setAesthetic(false)}>Classic</button>
-                {!compact && <Bell size={16} strokeWidth={1.5} aria-hidden="true" />}
+                <button type="button" onClick={() => setPopup('bell')} aria-label="Notifications">
+                  <Bell size={16} strokeWidth={1.5} />
+                </button>
               </div>
             </div>
           </header>
@@ -490,6 +494,8 @@ function Wall() {
           </div>
         )}
       </div>
+      {popup === 'bell' && <Notifications onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
+      {popup === 'profile' && <Profile fallbackAvatar={AVATAR} onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
       <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
     </div>
   );
