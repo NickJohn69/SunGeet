@@ -217,3 +217,19 @@ input[type="range"].glass-range::-moz-range-thumb {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Aesthetic theme: popups and lyrics turn light ───────────── */
+html[data-aesthetic] .liquid-glass-strong,
+html[data-aesthetic] .liquid-lyrics-panel,
+html[data-aesthetic] .liquid-lyrics-panel img {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+html[data-aesthetic] .liquid-lyrics-bg {
+  display: none;
+}
+
+/* already inside the inverted lyrics panel: don't flip it back to dark */
+html[data-aesthetic] .liquid-lyrics-panel .liquid-glass-strong {
+  filter: none;
+}

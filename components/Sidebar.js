@@ -8,6 +8,20 @@ import useStore from '../store/useStore';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+/** Queue and play an audio file from this device. */
+export function importLocalSong(file, { addToPlaylist, setCurrentSong }) {
+  if (!file?.type.startsWith('audio/')) return;
+  const song = {
+    id: `local-${Date.now()}`,
+    title: file.name.replace(/\.[^/.]+$/, ''),
+    author: 'Local File',
+    thumbnail: '/icons/icon-512.png',
+    localUrl: URL.createObjectURL(file),
+  };
+  addToPlaylist(song);
+  setCurrentSong(song);
+}
+
 export default function Sidebar() {
   const { user, logout, isSuperAdmin, userPlan } = useAuthStore();
   const { addToPlaylist, setCurrentSong, isSidebarOpen, setSidebarOpen } = useStore();
@@ -25,21 +39,7 @@ export default function Sidebar() {
     }
   }, []);
 
-  const handleFileImport = (e) => {
-    const file = e.target.files[0];
-    if (file && file.type.startsWith('audio/')) {
-      const localUrl = URL.createObjectURL(file);
-      const song = {
-        id: `local-${Date.now()}`,
-        title: file.name.replace(/\.[^/.]+$/, ""),
-        author: "Local File",
-        thumbnail: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&h=200&fit=crop",
-        localUrl: localUrl
-      };
-      addToPlaylist(song);
-      setCurrentSong(song);
-    }
-  };
+  const handleFileImport = (e) => importLocalSong(e.target.files[0], { addToPlaylist, setCurrentSong });
 
   const navItems = [
     { name: 'Home', icon: Home, href: '/' },
@@ -82,12 +82,7 @@ export default function Sidebar() {
 
       {/* Logo Section */}
       <div onClick={() => router.push('/')} className={`flex items-center gap-3 px-3 mb-12 group cursor-pointer pt-2 overflow-hidden ${!isSidebarOpen && 'lg:justify-center lg:px-0'}`}>
-        <div className="w-10 h-10 bg-[#fa2d48] rounded-[12px] flex-shrink-0 flex items-center justify-center transition duration-500">
-           <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-white">
-              <path d="M12 4V14C12 15.6569 10.6569 17 9 17C7.34315 17 6 15.6569 6 14C6 12.3431 7.34315 11 9 11C9.64807 11 10.2471 11.2057 10.7371 11.556" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M12 7L18 5V15" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-           </svg>
-        </div>
+        <img src="/icons/icon-192.png" alt="SunGeet" className="w-10 h-10 flex-shrink-0 rounded-[10px]" />
         {isSidebarOpen && <span className="text-[22px] font-black tracking-tighter text-white animate-fade-in">SunGeet</span>}
       </div>
 

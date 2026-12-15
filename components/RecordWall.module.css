@@ -135,6 +135,19 @@
 
 .compact .toggle { top: 72px; }
 
+.sections {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 68px;
+}
+
+.compact .sections {
+  left: 8px;
+  right: 8px;
+  top: 108px;
+}
+
 .hint {
   position: absolute;
   left: 0;

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronUp, ListPlus, Mic2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -84,9 +83,7 @@ function TrackInfo({ song }) {
 
 export default function Player() {
   const mounted = useMounted();
-  const pathname = usePathname();
-  const isAesthetic = useStore((s) => s.isAesthetic);
-  const isWall = pathname === '/' && isAesthetic; // the record wall has its own controls
+  const isAesthetic = useStore((s) => s.isAesthetic); // that theme has its own controls
   const currentSong = useStore((s) => s.currentSong);
   const isSidebarOpen = useStore((s) => s.isSidebarOpen);
   const fetchPlaylists = useStore((s) => s.fetchPlaylists);
@@ -114,7 +111,7 @@ export default function Player() {
   return (
     <>
       <AnimatePresence>
-        {currentSong && !isWall && (
+        {currentSong && !isAesthetic && (
           <motion.div
             initial={{ y: 120, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}

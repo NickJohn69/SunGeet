@@ -1,21 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { Bell, CloudSun, Pause, Play, Search, SkipBack, SkipForward } from 'lucide-react';
+import { Bell, CloudSun, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import useStore, { getPersonalisedQueries } from '../store/useStore';
 import useAuthStore from '../store/authStore';
 import usePlayback from '../store/usePlaybackStore';
 import { togglePlay } from '../lib/audioEngine';
 import LoginModal from './LoginModal';
+import Tabs from './aesthetic/Tabs';
 import { useMounted } from './ui';
 import s from './RecordWall.module.css';
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap';
+export const FONTS = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap';
 
 const image = (file, width, quality) =>
   `https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2F${file}&w=${width}&q=${quality}`;
-const ROOM = image('hf_20261130_090202_4d0fafbd-23da-4c57-9c79-70ab572912b6.png', 2400, 88);
+export const ROOM = image('hf_20261130_090202_4d0fafbd-23da-4c57-9c79-70ab572912b6.png', 2400, 88);
 const AVATAR = image('hf_20261130_091142_4df1dac5-3f19-4814-8d95-b9e4deee83cf.png', 160, 88);
 
 const SHELF_SIZE = 44;
@@ -79,7 +79,7 @@ async function loadShelf() {
 }
 
 // ── Scene geometry ──────────────────────────────────────────
-function useScene() {
+export function useScene() {
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -97,7 +97,7 @@ function useScene() {
   const ledgeRight = Math.min(1226, 1600 - cropX);
   const count = Math.min(SHELF_SIZE, Math.floor((ledgeRight - ledgeLeft) / 18.3));
   const box = { left, top, width: right - left, height: 640 - top };
-  return { scale, box, compact: box.width < 700, count, shelfLeft: (ledgeLeft + ledgeRight - count * 18.3) / 2 };
+  return { size, scale, box, compact: box.width < 700, count, shelfLeft: (ledgeLeft + ledgeRight - count * 18.3) / 2 };
 }
 
 function Clock() {
@@ -367,13 +367,12 @@ function Wall() {
               <Clock />
               <div className={s.icons}>
                 <button type="button" className={`${s.mono} ${s.classic}`} onClick={() => setAesthetic(false)}>Classic</button>
-                <Link href="/search" aria-label="Search and browse">
-                  <Search size={16} strokeWidth={1.5} />
-                </Link>
                 {!compact && <Bell size={16} strokeWidth={1.5} aria-hidden="true" />}
               </div>
             </div>
           </header>
+
+          <Tabs className={s.sections} />
 
           <div className={`${s.toggle} ${s.mono}`}>
             <button type="button" aria-pressed={pulled == null} onClick={putBack}>Wall</button>
@@ -401,15 +400,15 @@ function Wall() {
               <div className={s.card} style={{ bottom }}>
                 {!compact && (
                   <div className={s.track}>
-                    <button type="button" aria-label="Open now playing" onClick={() => {
+                    <button type="button" aria-label="Show lyrics" onClick={() => {
                       const st = useStore.getState();
                       if (st.currentSong?.id !== song.id) st.playFrom(song, songs);
-                      st.setNowPlayingOpen(true);
+                      st.toggleLyricsMode();
                     }}>
                       <img src={song.thumbnail} alt="" />
                       <span className={s.trackText}>
                         <span>{title} · {cleanArtist(song.author)}</span>
-                        <span style={{ fontWeight: 600 }}>{(currentId === song.id && error) || song.duration || 'YouTube'}</span>
+                        <span style={{ fontWeight: 600 }}>{(currentId === song.id && error) || song.duration || 'SunGeet'}</span>
                       </span>
                     </button>
                     <span className={s.eq} aria-hidden="true"><i /><i /><i /><i /></span>

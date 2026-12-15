@@ -128,7 +128,8 @@ export async function GET(request) {
 
     // Default Video/Song Search
     const results = await youtube.search(q, { type: 'video' });
-    const videos = (results.videos || []).slice(0, 30).map(v => {
+    // Live streams can't be proxied, so they're left out.
+    const videos = (results.videos || []).filter(v => !v.is_live).slice(0, 30).map(v => {
       const videoId = v.id || v.video_id || '';
       const title = v.title?.text || v.title?.toString() || 'Unknown Title';
       const authorName = v.author?.name || v.author?.text || 'Unknown Artist';
@@ -142,9 +143,8 @@ export async function GET(request) {
         thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
       }
 
-      // Live streams have no length.
       const durationText = v.duration?.seconds ? v.duration.text : '';
-      const durationSeconds = v.duration?.seconds || 0;
+      const durationSeconds = v.duration?.seconds || undefined;
 
       return {
         id: videoId,
@@ -154,7 +154,7 @@ export async function GET(request) {
         durationSeconds,
         author: authorName,
       };
-    }).filter(v => v.id && v.durationSeconds); // live streams can't be proxied
+    }).filter(v => v.id);
 
     return NextResponse.json(videos);
   } catch (error) {

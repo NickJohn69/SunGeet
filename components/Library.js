@@ -10,7 +10,7 @@ import { Page, PageHeader, RowSkeletons, SectionTitle, SongCard, SongRow, cardGr
 // Kept for the session so coming back to Home is instant.
 const cache = new Map();
 
-async function searchMany(queries, limit) {
+export async function searchMany(queries, limit) {
   const key = queries.join('|');
   if (cache.has(key)) return cache.get(key);
 

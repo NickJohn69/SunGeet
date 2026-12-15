@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { ClerkProvider } from '@clerk/nextjs';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
@@ -12,6 +12,7 @@ import TabBar from './TabBar';
 import PlaylistPicker from './PlaylistPicker';
 import ActivityTracker from './ActivityTracker';
 import RecordWall from './RecordWall';
+import AestheticShell from './aesthetic/Shell';
 import useStore from '../store/useStore';
 import useAuthStore from '../store/authStore';
 
@@ -30,17 +31,27 @@ export default function AppShell({ children }) {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }, []);
 
-  // The home page can switch to the full-screen record wall, which brings its own chrome.
+  // The aesthetic theme covers every section: the record wall at home, the same
+  // room for everything else.
   const isAesthetic = useStore((s) => s.isAesthetic);
-  const isWall = pathname === '/' && isAesthetic;
+
+  // After a reload, go straight back to the theme: before paint, and without the fade.
+  const restored = useStore((s) => s.themeRestored);
+  const restoreTheme = useStore((s) => s.restoreTheme);
+  useLayoutEffect(restoreTheme, [restoreTheme]);
+
+  // Lets the popups and lyrics (rendered outside the theme) turn light too.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-aesthetic', isAesthetic);
+  }, [isAesthetic]);
 
   return (
     <ClerkProvider>
       <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: EASE }}>
-        <AnimatePresence mode="wait" initial={false}>
-          {isWall ? (
-            <motion.div key="wall" {...fade}>
-              <RecordWall />
+        <AnimatePresence key={String(restored)} mode="wait" initial={false}>
+          {isAesthetic ? (
+            <motion.div key="aesthetic" {...fade}>
+              {pathname === '/' ? <RecordWall /> : <AestheticShell>{children}</AestheticShell>}
             </motion.div>
           ) : (
             <motion.div key="classic" {...fade}>

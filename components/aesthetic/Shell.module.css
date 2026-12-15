@@ -1,0 +1,366 @@
+.room {
+  --ink: #17181c;
+  --soft: rgba(23, 24, 28, 0.5);
+  --line: rgba(23, 24, 28, 0.1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #e9e9ec;
+  color: var(--ink);
+  color-scheme: light;
+  font-family: Manrope, 'Helvetica Neue', Arial, sans-serif;
+  user-select: none;
+}
+
+.photo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  max-width: none;
+  height: 893px;
+  pointer-events: none;
+}
+
+.wall {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+/* Too little visible wall (phones, short windows): use the whole screen. */
+.full {
+  inset: 8px;
+  background: rgba(255, 255, 255, 0.93);
+}
+
+.room button,
+.room a {
+  cursor: pointer;
+  color: inherit;
+}
+
+.room button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.room button:focus-visible,
+.room a:focus-visible,
+.room input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.top nav {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Narrow screens: the sections get a row of their own. */
+.full .top {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.full .top nav {
+  flex-basis: 100%;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(23, 24, 28, 0.2) transparent;
+  animation: rise 0.4s var(--ease) both;
+}
+
+.eyebrow {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.title {
+  margin: 2px 0 14px;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 5px 13px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.25s var(--ease), color 0.25s;
+}
+
+.room .chip:hover:not(:disabled),
+.room .solid {
+  background: var(--ink);
+  color: #fff;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  user-select: text;
+}
+
+.form {
+  display: flex;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.form .field { margin: 0 0 14px; }
+.form .chip { height: 41px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 18px 12px;
+}
+
+.room .card {
+  min-width: 0;
+  text-align: left;
+}
+
+.art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  margin-bottom: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(23, 24, 28, 0.06);
+  box-shadow: 0 14px 26px -14px rgba(62, 40, 120, 0.55);
+  transition: transform 0.35s var(--ease);
+}
+
+.card:hover .art { transform: translateY(-4px); }
+.round .art { border-radius: 50%; }
+
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name,
+.sub {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+.name { font-weight: 600; }
+.sub { color: var(--soft); }
+.current .name { color: #c5141d; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.row:hover,
+.row.current { background: rgba(23, 24, 28, 0.06); }
+
+.room .rowMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+
+.rowMain img {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.rowMain > span { min-width: 0; }
+
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.icon:hover:not(:disabled) { background: rgba(23, 24, 28, 0.08); }
+.icon[aria-pressed='true'] { background: var(--ink); }
+.room .icon[aria-pressed='true'] { color: #fff; }
+
+.note {
+  padding: 28px 0;
+  font-size: 13px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.note button { margin-top: 12px; }
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+
+.plan {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.plan ul {
+  margin: 12px 0 16px;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.price {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+/* ── Player ─────────────────────────────── */
+.player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.now {
+  display: flex;
+  flex: 1 1 150px;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.now img {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.now > span { min-width: 0; }
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.seek {
+  display: flex;
+  flex: 2 1 200px;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 9px;
+  color: var(--soft);
+}
+
+.seek input,
+.volume {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.volume {
+  flex: 0 0 70px;
+}
+
+/* Pages without their own aesthetic layout (admin): the dark page, turned light. */
+.inverted {
+  filter: invert(1) hue-rotate(180deg);
+  background: #0c0c0e;
+  margin: -18px -22px -24px;
+}
+
+.inverted img { filter: invert(1) hue-rotate(180deg); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .room * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,9 +1,11 @@
 'use client';
 
 import { Crown, Sparkles, X } from 'lucide-react';
-import useAuthStore from '../store/authStore';
+import { useRouter } from 'next/navigation';
+import useStore from '../store/useStore';
 
 export default function PremiumGuard({ isOpen, onClose, featureName }) {
+  const router = useRouter();
   if (!isOpen) return null;
 
   return (
@@ -34,8 +36,10 @@ export default function PremiumGuard({ isOpen, onClose, featureName }) {
           <div className="space-y-4">
             <button 
               onClick={() => {
-                // Logic to start upgrade flow or redirect to plans
-                window.location.href = '/plans';
+                // Client-side, so the music keeps playing.
+                onClose();
+                useStore.setState({ isLyricsMode: false, isNowPlayingOpen: false });
+                router.push('/plans');
               }}
               className="w-full py-4 bg-[#fa2d48] rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-[#fa2d48]/90 transition active:scale-95 flex items-center justify-center gap-2"
             >
