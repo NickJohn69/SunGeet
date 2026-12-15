@@ -1,0 +1,564 @@
+.viewport {
+  --ink: #17181c;
+  --soft: rgba(23, 24, 28, 0.46);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #e9e9ec;
+  color: var(--ink);
+  color-scheme: light;
+  font-family: Manrope, 'Helvetica Neue', Arial, sans-serif;
+  user-select: none;
+  line-height: 1.3;
+}
+
+.canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  height: 893px;
+}
+
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.box {
+  position: absolute;
+}
+
+.canvas button,
+.canvas a {
+  cursor: pointer;
+  color: inherit;
+}
+
+.canvas button:focus-visible,
+.canvas a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+/* ── Header ─────────────────────────────────── */
+.header {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.user,
+.right {
+  display: flex;
+  align-items: center;
+}
+
+.user { gap: 10px; }
+.right { gap: 34px; }
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.name { font-size: 16px; font-weight: 500; }
+.small { display: block; font-size: 10px; color: var(--soft); }
+.canvas button.small { color: var(--soft); }
+
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.big { display: block; font-size: 16px; font-weight: 500; }
+.clock { text-align: center; }
+
+.icons {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 18px;
+  border-left: 1px solid rgba(23, 24, 28, 0.2);
+  align-self: stretch;
+}
+
+.toggle {
+  position: absolute;
+  left: 50%;
+  top: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.toggle button {
+  border-radius: 999px;
+  padding: 3px 12px;
+}
+
+.canvas .toggle button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.compact .toggle { top: 72px; }
+
+.hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: var(--soft);
+}
+
+/* ── Cover row ──────────────────────────────── */
+.strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 158px;
+  height: 250px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
+}
+
+.strip:active { cursor: grabbing; }
+
+.stripHidden {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+}
+
+.row {
+  position: absolute;
+  left: 50%;
+  top: 30px;
+  height: 120px;
+  transition: transform 0.7s var(--ease);
+}
+
+.cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  padding: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 14px 26px -14px rgba(62, 40, 120, 0.55);
+  transition: transform 0.6s var(--ease);
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.caption {
+  position: absolute;
+  left: 50%;
+  top: 178px;
+  width: 320px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.caption > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── Shelf ──────────────────────────────────── */
+.shadow {
+  position: absolute;
+  top: 662px;
+  height: 12px;
+  background: rgba(30, 20, 50, 0.3);
+  filter: blur(6px);
+  border-radius: 50%;
+}
+
+.spine {
+  position: absolute;
+  width: 17.4px;
+  padding: 0;
+  border-radius: 1.5px 1.5px 0 0;
+  transform-origin: 50% 100%;
+  transform: rotate(var(--lean));
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.35), inset -3px 0 4px rgba(0, 0, 0, 0.28);
+  transition: transform 0.35s var(--ease), filter 0.35s;
+}
+
+.canvas .spine:hover,
+.canvas .spine:focus-visible {
+  transform: translateY(-12px) rotate(var(--lean));
+  z-index: 3;
+}
+
+.canvas .spine.raised {
+  transform: translateY(-34px) rotate(var(--lean));
+  filter: brightness(0.82);
+}
+
+.spineText {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(var(--h) - 21px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+  transform-origin: 0 50%;
+  transform: rotate(-90deg);
+  height: 14px;
+  margin-bottom: -7px;
+}
+
+.spineText b {
+  font-size: 6.6px;
+  font-weight: 800;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.spineText i {
+  font-style: normal;
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 5.2px;
+  opacity: 0.75;
+  flex: 0 100 auto;
+  overflow: hidden;
+}
+
+.ring {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border: 0.8px solid currentColor;
+  border-radius: 50%;
+}
+
+.ring::after {
+  content: '';
+  position: absolute;
+  inset: 2.2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -100%);
+  max-width: 240px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Pulled record ──────────────────────────── */
+.deck {
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  transform-origin: 0 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.sleeve {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  transform-origin: 0 0;
+  box-shadow: 0 30px 50px -22px rgba(30, 20, 60, 0.6), 0 8px 18px -10px rgba(30, 20, 60, 0.4);
+  pointer-events: auto;
+}
+
+.sleeve img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.disc {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 236px;
+  height: 236px;
+  padding: 0;
+  border-radius: 50%;
+  z-index: 1;
+  opacity: 0;
+  transition: transform 0.8s var(--ease), opacity 0s 0.8s;
+  pointer-events: auto;
+}
+
+.discOut {
+  opacity: 1;
+  transform: translateX(128px);
+  transition: transform 0.8s var(--ease);
+}
+
+.platter {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #0c0c0e 0 1.5px, #1d1d21 1.5px 2.2px);
+  box-shadow: 0 16px 30px -16px rgba(0, 0, 0, 0.6);
+  animation: spin 1.8s linear infinite paused;
+}
+
+.platter::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.14) 13%, transparent 20% 56%, rgba(255, 255, 255, 0.1) 63%, transparent 70%);
+}
+
+.label {
+  position: absolute;
+  inset: 76px;
+  border-radius: 50%;
+}
+
+.label::after {
+  content: '';
+  position: absolute;
+  inset: 38px;
+  border-radius: 50%;
+  background: #e9e9ec;
+}
+
+.arm {
+  position: absolute;
+  z-index: 3; /* over the vinyl */
+  left: 380px;
+  top: 20px;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease);
+}
+
+.armShown { opacity: 1; }
+
+.pivot {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 5px #3a3b42;
+}
+
+.rod {
+  position: absolute;
+  left: 9px;
+  top: 10px;
+  width: 2.5px;
+  height: 112px;
+  background: var(--ink);
+  box-shadow: 0 0 0 0.7px rgba(255, 255, 255, 0.7); /* stays visible over the vinyl */
+  transform-origin: 50% 0;
+  transform: rotate(-8deg);
+  transition: transform 0.9s var(--ease);
+}
+
+.rod::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  bottom: -12px;
+  width: 9px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 0.7px rgba(255, 255, 255, 0.7);
+  transform: rotate(18deg);
+}
+
+.playing .platter { animation-play-state: running; }
+.playing .rod { transform: rotate(27deg); }
+
+.info,
+.card {
+  position: absolute;
+  animation: rise 0.6s 0.35s var(--ease) both;
+  transition: opacity 0.2s;
+  z-index: 5;
+}
+
+.closing .info,
+.closing .card {
+  opacity: 0;
+  animation: none;
+}
+
+.info { left: 28px; }
+
+.info h1 {
+  margin: 4px 0 8px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.info h1.long { font-size: 30px; }
+.compact .info h1 { font-size: 27px; }
+.info .meta { color: var(--soft); }
+
+.card {
+  right: 28px;
+  width: 236px;
+  padding: 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(23, 24, 28, 0.09);
+  box-shadow: 0 16px 34px -20px rgba(30, 20, 60, 0.45);
+}
+
+.compact .card {
+  width: auto;
+  right: 12px;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.canvas .track button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.track img {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.trackText {
+  display: block;
+  min-width: 0;
+  font-size: 10px;
+}
+
+.trackText span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.eq i {
+  width: 2px;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: bottom;
+  transform: scaleY(0.3);
+}
+
+.playing .eq i { animation: bounce 0.9s ease-in-out infinite alternate; }
+.playing .eq i:nth-child(2) { animation-delay: -0.5s; }
+.playing .eq i:nth-child(3) { animation-delay: -0.2s; }
+.playing .eq i:nth-child(4) { animation-delay: -0.7s; }
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 8px;
+}
+
+.compact .controls { margin-top: 0; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes bounce { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport *,
+  .viewport *::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}

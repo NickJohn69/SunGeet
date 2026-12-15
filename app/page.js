@@ -1,9 +1,9 @@
 'use client';
 
-import Library from '../components/Library';
+import RecordWall from '../components/RecordWall';
 
 export default function Home() {
   return (
-    <Library />
+    <RecordWall />
   );
 }
