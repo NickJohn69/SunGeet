@@ -33,6 +33,8 @@ function Sheet({ song }) {
   const toggleLyricsMode = useStore((s) => s.toggleLyricsMode);
   const openPlaylistPicker = useStore((s) => s.openPlaylistPicker);
   const error = usePlayback((s) => s.error);
+  // In YouTube mode the video tile takes the artwork's place.
+  const inEmbed = usePlayback((s) => s.mode === 'embed');
   const drag = useDragControls();
 
   useEffect(() => {
@@ -89,6 +91,7 @@ function Sheet({ song }) {
               className={`w-full h-full items-center justify-center touch-none [container-type:size] ${showQueue ? 'hidden lg:flex' : 'flex'}`}
             >
               <AnimatePresence mode="popLayout" initial={false}>
+                {!inEmbed && (
                 <motion.img
                   key={song.id}
                   src={song.thumbnail}
@@ -99,6 +102,7 @@ function Sheet({ song }) {
                   exit={{ opacity: 0, scale: 0.94 }}
                   className="w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 object-cover rounded-[2rem] border border-white/15 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]"
                 />
+                )}
               </AnimatePresence>
             </div>
           </div>

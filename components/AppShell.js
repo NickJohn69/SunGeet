@@ -11,6 +11,7 @@ import Lyrics from './Lyrics';
 import TabBar from './TabBar';
 import PlaylistPicker from './PlaylistPicker';
 import ActivityTracker from './ActivityTracker';
+import EmbedTile from './EmbedTile';
 import RecordWall from './RecordWall';
 import AestheticShell from './aesthetic/Shell';
 import useStore from '../store/useStore';
@@ -69,6 +70,7 @@ export default function AppShell({ children }) {
           )}
         </AnimatePresence>
         <Player />
+        <EmbedTile />
         <Lyrics />
         <PlaylistPicker />
         <ActivityTracker />

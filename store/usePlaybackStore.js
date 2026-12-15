@@ -8,6 +8,7 @@ const usePlaybackStore = create(() => ({
   buffered: 0,
   isLoading: false,
   error: null,
+  mode: 'native', // 'native' <audio> or YouTube's 'embed' player
 }));
 
 export default usePlaybackStore;

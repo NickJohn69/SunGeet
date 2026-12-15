@@ -18,6 +18,20 @@ Music keeps playing with the screen locked, with lock-screen controls (play/paus
 - Live streams can't be proxied, so search leaves them out.
 - On a phone, serve the app over **HTTPS** and use "Add to Home Screen" to install it.
 
+
+## How playback works
+SunGeet plays each song one of two ways and picks automatically:
+1. **Native** – an `<audio>` element fed by the stream server. Keeps playing with the screen off and shows
+   lock-screen controls on iPhone and Android.
+2. **YouTube player** – YouTube's official embedded player, used when the stream server can't reach YouTube
+   (YouTube blocks most cloud hosts, including Vercel). It works everywhere but **phones pause it when the screen
+   locks**, and YouTube's rules require the video to stay visible, so a small video tile appears.
+
+For screen-off playback in production, run the stream server on a connection YouTube doesn't block (see below).
+The app checks the stream server on load and every 5 minutes, and switches back to native playback by itself.
+To force a mode while testing, run `localStorage.setItem('sungeet-mode', 'embed')` (or `'native'`) in the browser console.
+`npm run stream-server` also updates yt-dlp on start, since YouTube changes often.
+
 ## Technologies Used
 - [Next.js](https://nextjs.org/) (App Router)
 - React
@@ -102,3 +116,14 @@ This project is licensed under the MIT License.
 
 ---
 Inspired by the power of music and open source.
+## Streaming from your own machine (when the host is blocked by YouTube)
+YouTube refuses requests from many cloud hosts, including Vercel. The site can stay on Vercel while a second
+copy of this app on your own computer does the streaming:
+
+1. On the computer: `npm run build`, then `npm run stream-server` (listens on port 3001).
+2. Expose it with a tunnel, e.g. `cloudflared tunnel --url http://localhost:3001`, and copy the `https://…` address.
+3. In Vercel → Settings → Environment Variables, set `NEXT_PUBLIC_STREAM_ORIGIN` to that address and redeploy.
+4. Optional: on the computer, set `STREAM_ALLOWED_ORIGIN` to your site's URL so only it can use the stream server.
+
+The computer must stay on while people listen. Quick tunnels get a new address each time; a named Cloudflare tunnel
+on your own domain keeps it fixed.

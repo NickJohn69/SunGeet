@@ -5,6 +5,7 @@
 // ranged chunks and pipe them to the browser as one continuous response. The
 // phone buffers far ahead, which is what keeps music going with the screen off.
 import { resolveAudioUrl, isVideoId } from '../../../lib/youtubeStream';
+import { corsHeaders, preflight } from '../../../lib/cors';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,15 @@ function parseRange(header) {
   };
 }
 
+export const OPTIONS = preflight;
+
 export async function GET(request) {
+  const response = await handle(request);
+  for (const [key, value] of Object.entries(corsHeaders)) response.headers.set(key, value);
+  return response;
+}
+
+async function handle(request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get('id') || searchParams.get('q');
 
