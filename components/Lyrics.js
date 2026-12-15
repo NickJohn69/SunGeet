@@ -160,7 +160,7 @@ export default function Lyrics() {
       setGuardDismissed(false);
       try {
         const res = await fetch(
-          `/api/lyrics?id=${encodeURIComponent(currentSong.id || '')}&title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${currentSong.durationSeconds || 0}`
+          `/api/lyrics?id=${encodeURIComponent(currentSong.id || '')}&title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${Math.round(usePlayback.getState().duration || currentSong.durationSeconds || 0)}`
         );
         const data = await res.json();
         if (data.syncedLyrics) {
