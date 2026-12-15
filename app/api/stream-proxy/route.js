@@ -4,18 +4,13 @@
 // serves bounded byte ranges at full speed. So we pull the file upstream in
 // ranged chunks and pipe them to the browser as one continuous response. The
 // phone buffers far ahead, which is what keeps music going with the screen off.
-import { resolveAudioUrl, isVideoId } from '../../../lib/youtubeStream';
+import { resolveAudioUrl, isVideoId, UPSTREAM_HEADERS } from '../../../lib/youtubeStream';
 import { corsHeaders, preflight } from '../../../lib/cors';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const CHUNK = 1024 * 1024;
-const UPSTREAM_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-  'Accept-Encoding': 'identity',
-  Referer: 'https://www.youtube.com/',
-};
 
 function parseRange(header) {
   const match = /^bytes=(\d*)-(\d*)/.exec(header || '');
