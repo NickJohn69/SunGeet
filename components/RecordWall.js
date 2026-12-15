@@ -45,7 +45,6 @@ const cleanTitle = (title = '') =>
   title.replace(/[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|4k|hd)[^)\]]*[)\]]/gi, '').split('|')[0].trim() || title;
 const cleanArtist = (name = '') => name.replace(/\s*-\s*Topic$|VEVO$/i, '').trim();
 
-const lengthOf = (song) => (song.durationSeconds === 0 ? 'Live' : song.duration);
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ── What's on the shelf ─────────────────────────────────────
@@ -191,7 +190,7 @@ function CoverRow({ items, hidden, focus, setFocus, onPull }) {
         <div className={s.caption}>
           <span style={{ fontWeight: 600 }}>{cleanArtist(current.song.author)}</span>
           <span>{cleanTitle(current.song.title)}</span>
-          {lengthOf(current.song) && <span className={s.small}>{lengthOf(current.song)}</span>}
+          {current.song.duration && <span className={s.small}>{current.song.duration}</span>}
         </div>
       )}
     </div>
@@ -339,7 +338,7 @@ function Wall() {
   const title = song ? cleanTitle(song.title) : '';
 
   return (
-    <div className={s.viewport} data-wall>
+    <div className={s.viewport}>
       <link rel="stylesheet" href={FONTS} precedence="default" />
       <div className={s.canvas} style={{ transform: `translate(-50%, -50%) scale(${scene.scale})` }}>
         <img className={s.photo} src={ROOM} alt="" />
@@ -396,7 +395,7 @@ function Wall() {
               <div key={`info-${song.id}`} className={s.info} style={{ bottom, width: compact ? '58%' : Math.max(200, box.width / 2 - 204) }}>
                 <div className={s.mono}>{cleanArtist(song.author)}</div>
                 <h1 className={title.length > 22 ? s.long : undefined}>{title}</h1>
-                <div className={`${s.mono} ${s.meta}`}>Track {pulled + 1} of {songs.length}{lengthOf(song) ? ` · ${lengthOf(song)}` : ''}</div>
+                <div className={`${s.mono} ${s.meta}`}>Track {pulled + 1} of {songs.length}{song.duration ? ` · ${song.duration}` : ''}</div>
               </div>
 
               <div className={s.card} style={{ bottom }}>
@@ -410,7 +409,7 @@ function Wall() {
                       <img src={song.thumbnail} alt="" />
                       <span className={s.trackText}>
                         <span>{title} · {cleanArtist(song.author)}</span>
-                        <span style={{ fontWeight: 600 }}>{(currentId === song.id && error) || lengthOf(song) || 'YouTube'}</span>
+                        <span style={{ fontWeight: 600 }}>{(currentId === song.id && error) || song.duration || 'YouTube'}</span>
                       </span>
                     </button>
                     <span className={s.eq} aria-hidden="true"><i /><i /><i /><i /></span>

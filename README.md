@@ -15,8 +15,7 @@ Music keeps playing with the screen locked, with lock-screen controls (play/paus
 - One shared `<audio>` element (`lib/audioEngine.js`) driven directly by the store.
 - The next track is resolved, and the queue extended, while the current one is still playing.
 - `/api/stream-proxy` fetches audio in 1 MB ranges to avoid upstream throttling.
-- If the server can't deliver a track (blocked by YouTube, live stream), the app switches to YouTube's
-  IFrame player (`lib/youtubeEmbed.js`). That plays anywhere, but pauses when a phone is locked.
+- Live streams can't be proxied, so search leaves them out.
 - On a phone, serve the app over **HTTPS** and use "Add to Home Screen" to install it.
 
 ## Technologies Used

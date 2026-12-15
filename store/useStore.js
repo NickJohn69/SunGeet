@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { supabase } from '../lib/supabase';
+import usePlayback from './usePlaybackStore';
+
+let extending = null; // the queue top-up in flight, shared by everyone waiting on it
 
 // ── Listening History Helpers ──────────────────────────────────
 const HISTORY_KEY = 'sungeet-listening-history';
@@ -121,7 +124,6 @@ const useStore = create(
       repeat: 'none', // none, one, all
       userPlaylists: [],
       isSidebarOpen: false, // Default to false for better mobile-first behavior
-      _autoPlayLock: false, // Prevents concurrent auto-play fetches
       shuffleNextId: null, // Chosen ahead of time so it can be preloaded
       isNowPlayingOpen: false,
       isAesthetic: false, // the record-wall home; not saved, so the classic home shows first
@@ -363,47 +365,60 @@ const useStore = create(
       },
 
       /** Append similar songs to the queue without interrupting playback. */
-      extendQueue: async () => {
-        const { currentSong, _autoPlayLock } = get();
-        if (_autoPlayLock || !currentSong || currentSong.localUrl) return;
+      extendQueue: () => {
+        const { currentSong } = get();
+        if (!currentSong || currentSong.localUrl) return Promise.resolve();
 
-        set({ _autoPlayLock: true });
-        try {
-          const artist = currentSong.author || '';
-          const query = artist && artist !== 'Unknown Artist'
-            ? `${artist} songs`
-            : `${currentSong.title} similar music`;
+        extending ||= (async () => {
+          try {
+            const artist = currentSong.author || '';
+            const query = artist && artist !== 'Unknown Artist'
+              ? `${artist} songs`
+              : `${currentSong.title} similar music`;
 
-          const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-          const data = await res.json();
-          if (!Array.isArray(data)) return;
+            const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+            const data = await res.json();
+            // If another song was picked meanwhile, leave its queue alone.
+            if (!Array.isArray(data) || get().currentSong?.id !== currentSong.id) return;
 
-          const { playlist } = get();
-          const base = playlist.some(s => s.id === currentSong.id) ? playlist : [currentSong];
-          const known = new Set(base.map(s => s.id));
-          const additions = data.filter(s => !known.has(s.id)).slice(0, 15);
-          if (additions.length) set({ playlist: [...base, ...additions].slice(-100) });
-        } catch (err) {
-          console.error('Could not extend the queue:', err);
-        } finally {
-          set({ _autoPlayLock: false });
-        }
+            const { playlist } = get();
+            const base = playlist.some(s => s.id === currentSong.id) ? playlist : [currentSong];
+            const known = new Set(base.map(s => s.id));
+            const additions = data.filter(s => !known.has(s.id)).slice(0, 15);
+            if (additions.length) set({ playlist: [...base, ...additions].slice(-100) });
+          } catch (err) {
+            console.error('Could not extend the queue:', err);
+          } finally {
+            extending = null;
+          }
+        })();
+        return extending;
       },
 
-      /** Fallback when the queue ran out before it could be extended. */
+      /** The queue ran out: stop the old song at once, then fetch more and carry on. */
       autoPlaySimilar: async () => {
-        const finished = get().currentSong?.id;
+        const finished = get().currentSong;
+        if (!finished || finished.localUrl) {
+          set({ isPlaying: false });
+          return;
+        }
+        set({ isPlaying: false });
+        usePlayback.setState({ isLoading: true });
         await get().extendQueue();
-        // The user may have picked something else while we were fetching.
-        if (get().currentSong?.id === finished && get().peekNext()) get().playNext();
+        // A top-up for an earlier song may have been in flight; ask again for this one.
+        if (!get().peekNext()) await get().extendQueue();
+        usePlayback.setState({ isLoading: false });
+        // Do nothing if the user chose something else while we were fetching.
+        const { currentSong, isPlaying, peekNext, playNext } = get();
+        if (currentSong?.id === finished.id && !isPlaying && peekNext()) playNext();
       },
     }),
     {
       name: 'music-player-storage',
       partialize: (state) => ({
         // Imported local files use blob URLs, which don't survive a reload.
-        playlist: state.playlist.filter(s => !s.localUrl),
-        currentSong: state.currentSong?.localUrl ? null : state.currentSong,
+        playlist: state.playlist.filter(s => !s.localUrl && s.durationSeconds !== 0),
+        currentSong: state.currentSong?.localUrl || state.currentSong?.durationSeconds === 0 ? null : state.currentSong,
         shuffle: state.shuffle,
         repeat: state.repeat,
         theme: state.theme,

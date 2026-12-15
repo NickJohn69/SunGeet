@@ -154,7 +154,7 @@ export async function GET(request) {
         durationSeconds,
         author: authorName,
       };
-    }).filter(v => v.id);
+    }).filter(v => v.id && v.durationSeconds); // live streams can't be proxied
 
     return NextResponse.json(videos);
   } catch (error) {

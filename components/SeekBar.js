@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import usePlayback from '../store/usePlaybackStore';
-import useStore from '../store/useStore';
 import { seek } from '../lib/audioEngine';
 
 export const formatTime = (time) => {
@@ -27,7 +26,6 @@ export default function SeekBar({ layout = 'inline', className = '' }) {
   const [drag, setDrag] = useState(null); // ratio while dragging
   const [hover, setHover] = useState(null);
   const dragging = useRef(false);
-  const live = useStore((s) => s.currentSong?.durationSeconds === 0);
 
   const enabled = duration > 0;
   const ratio = drag ?? (enabled ? clamp(currentTime / duration) : 0);
@@ -75,11 +73,6 @@ export default function SeekBar({ layout = 'inline', className = '' }) {
     e.stopPropagation();
     seek(target);
   };
-
-  // A live stream has no timeline to scrub.
-  if (live) {
-    return <div className={`flex items-center justify-center h-7 text-[11px] font-bold uppercase tracking-widest text-[#ff6b81] ${className}`}>Live</div>;
-  }
 
   const track = (
     <div
