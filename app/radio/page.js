@@ -35,12 +35,10 @@ export default function RadioPage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
-                whileHover={{ y: -4 }}
                 whileTap={{ scale: 0.97 }}
-                className="group sheen aspect-video rounded-[2rem] border border-white/10 text-left shadow-2xl"
+                className="group sheen aspect-video rounded-[2rem] border border-white/10 text-left"
               >
-                <img src={song.thumbnail} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+                <img src={song.thumbnail} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                 <span className="liquid-glass !absolute left-3 right-3 bottom-3 flex items-center gap-3 rounded-3xl p-3">
                   <span className="w-11 h-11 shrink-0 rounded-full accent-fill flex items-center justify-center">
                     {currentId === song.id ? <Equalizer paused={!isPlaying} /> : <Play size={18} fill="currentColor" className="ml-0.5" />}

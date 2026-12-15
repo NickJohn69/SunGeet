@@ -48,7 +48,7 @@ export default function PlaylistPicker() {
                 key={p.id}
                 type="button"
                 onClick={() => add(p.id)}
-                className="w-full flex items-center gap-4 p-3 rounded-2xl text-left hover:bg-white/10 active:scale-[0.98] transition-all"
+                className="w-full flex items-center gap-4 p-3 rounded-2xl text-left hover:bg-white/10 active:scale-[0.98] transition"
               >
                 <span className="w-11 h-11 rounded-xl glass-tile flex items-center justify-center text-[#ff6b81]">
                   <Plus size={20} />

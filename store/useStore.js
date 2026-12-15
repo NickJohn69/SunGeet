@@ -124,6 +124,8 @@ const useStore = create(
       _autoPlayLock: false, // Prevents concurrent auto-play fetches
       shuffleNextId: null, // Chosen ahead of time so it can be preloaded
       isNowPlayingOpen: false,
+      isAesthetic: false, // the record-wall home; not saved, so the classic home shows first
+      setAesthetic: (isAesthetic) => set({ isAesthetic }),
       pickerSong: null, // Song waiting to be added to a playlist
       
       setNowPlayingOpen: (isOpen) => set({ isNowPlayingOpen: isOpen }),

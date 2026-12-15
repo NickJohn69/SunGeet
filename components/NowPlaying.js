@@ -53,11 +53,11 @@ function Sheet({ song }) {
       role="dialog"
       aria-modal="true"
       aria-label="Now playing"
-      className="fixed inset-0 z-[55] overflow-hidden bg-[#0b0910] text-white select-none"
+      className="fixed inset-0 z-[55] overflow-hidden bg-[#0c0c0e] text-white select-none"
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
-      transition={{ type: 'spring', damping: 32, stiffness: 280 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       drag="y"
       dragControls={drag}
       dragListener={false}
@@ -67,21 +67,6 @@ function Sheet({ song }) {
         if (info.offset.y > 140 || info.velocity.y > 600) setOpen(false);
       }}
     >
-      <AnimatePresence initial={false}>
-        <motion.img
-          key={song.id}
-          src={song.thumbnail}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover scale-150 blur-3xl saturate-150"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 0.55 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.8 }}
-        />
-      </AnimatePresence>
-      <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/40 to-black/80" />
-
       <div className="relative h-full flex flex-col max-w-5xl mx-auto px-6 pt-[calc(var(--safe-t)+0.75rem)] pb-[calc(var(--safe-b)+1rem)]">
         <div onPointerDown={startDrag} className="flex items-center justify-between shrink-0 touch-none cursor-grab">
           <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="w-11 h-11 -ml-2 flex items-center justify-center rounded-full hover:bg-white/10">
@@ -109,10 +94,9 @@ function Sheet({ song }) {
                   src={song.thumbnail}
                   alt={song.title}
                   draggable={false}
-                  initial={{ opacity: 0, scale: 0.7, rotate: -4 }}
-                  animate={{ opacity: 1, scale: isPlaying ? 1 : 0.84, rotate: 0 }}
-                  exit={{ opacity: 0, scale: 0.7, rotate: 4 }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 20 }}
+                  initial={{ opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: isPlaying ? 1 : 0.9 }}
+                  exit={{ opacity: 0, scale: 0.94 }}
                   className="w-[min(100cqw,100cqh)] h-[min(100cqw,100cqh)] shrink-0 object-cover rounded-[2rem] border border-white/15 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]"
                 />
               </AnimatePresence>

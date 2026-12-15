@@ -61,9 +61,9 @@ export function SongRow({ song, list, index = 0, trailing }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 12) * 0.025 }}
+      transition={{ delay: Math.min(index, 8) * 0.02, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       className={`group flex items-center gap-1 rounded-2xl p-2 pr-1 min-w-0 transition-colors ${
         isCurrent ? 'glass-tile' : 'hover:bg-white/[0.07]'
       }`}
@@ -93,7 +93,7 @@ export function SongRow({ song, list, index = 0, trailing }) {
           type="button"
           onClick={() => openPlaylistPicker(song)}
           aria-label={`Add ${song.title} to a playlist`}
-          className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-white/40 hover:text-white hover:bg-white/10 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-all"
+          className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full text-white/40 hover:text-white hover:bg-white/10 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition"
         >
           <ListPlus size={18} />
         </button>
@@ -109,18 +109,17 @@ export function SongCard({ song, list, index = 0 }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 12) * 0.035 }}
-      whileHover={{ y: -6 }}
+      transition={{ delay: Math.min(index, 8) * 0.025, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className="group glass-tile rounded-3xl p-2.5 sm:p-3 min-w-0"
     >
       <div className="relative aspect-square rounded-2xl overflow-hidden shadow-xl">
         <button type="button" onClick={() => playFrom(song, list)} aria-label={`Play ${song.title}`} className="sheen block w-full h-full">
-          <img src={song.thumbnail} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+          <img src={song.thumbnail} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
         </button>
         <span
-          className={`pointer-events-none absolute right-2 bottom-2 w-11 h-11 rounded-full accent-fill flex items-center justify-center transition-all duration-300 ${
+          className={`pointer-events-none absolute right-2 bottom-2 w-11 h-11 rounded-full accent-fill flex items-center justify-center transition duration-300 ${
             isCurrent ? 'opacity-100' : 'lg:opacity-0 lg:translate-y-3 lg:group-hover:opacity-100 lg:group-hover:translate-y-0'
           }`}
         >
@@ -201,10 +200,9 @@ export function Modal({ open, onClose, title, children }) {
             aria-modal="true"
             aria-label={title}
             className="liquid-glass liquid-glass-strong w-full max-w-sm rounded-[2rem] mb-[var(--safe-b)]"
-            initial={{ y: 60, scale: 0.94 }}
+            initial={{ y: 24, scale: 0.98 }}
             animate={{ y: 0, scale: 1 }}
-            exit={{ y: 60, scale: 0.94 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+            exit={{ y: 24, scale: 0.98 }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-6 pt-5 pb-3">

@@ -47,7 +47,7 @@ function MiniProgress() {
   return (
     <div className="absolute bottom-0 left-6 right-6 h-[2px] rounded-full bg-white/10 overflow-hidden lg:hidden">
       <div
-        className="h-full w-full origin-left bg-gradient-to-r from-[#fa2d48] to-[#b27bff] transition-transform duration-300 ease-linear"
+        className="h-full w-full origin-left bg-[#fa2d48] transition-transform duration-300 ease-linear"
         style={{ transform: `scaleX(${ratio})` }}
       />
     </div>
@@ -66,9 +66,8 @@ function TrackInfo({ song }) {
           key={song.id}
           src={song.thumbnail}
           alt=""
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: isPlaying ? 1 : 0.9 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: isPlaying ? 1 : 0.94 }}
           className="w-full h-full object-cover rounded-2xl shadow-lg"
         />
         <span className="absolute inset-0 rounded-2xl bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -85,7 +84,9 @@ function TrackInfo({ song }) {
 
 export default function Player() {
   const mounted = useMounted();
-  const isWall = usePathname() === '/'; // the record wall has its own controls
+  const pathname = usePathname();
+  const isAesthetic = useStore((s) => s.isAesthetic);
+  const isWall = pathname === '/' && isAesthetic; // the record wall has its own controls
   const currentSong = useStore((s) => s.currentSong);
   const isSidebarOpen = useStore((s) => s.isSidebarOpen);
   const fetchPlaylists = useStore((s) => s.fetchPlaylists);
@@ -118,7 +119,7 @@ export default function Player() {
             initial={{ y: 120, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 120, opacity: 0 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 260 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className={`fixed z-50 left-2 right-2 bottom-[calc(var(--tabbar-h)+var(--safe-b)+1rem)] lg:bottom-3 lg:right-3 select-none transition-[left] duration-500 ${
               isSidebarOpen ? 'lg:left-[17.5rem]' : 'lg:left-[6.5rem]'
             }`}

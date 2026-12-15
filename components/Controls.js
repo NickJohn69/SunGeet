@@ -7,7 +7,7 @@ import useStore from '../store/useStore';
 import usePlayback from '../store/usePlaybackStore';
 import { next, previous, togglePlay } from '../lib/audioEngine';
 
-const press = { whileTap: { scale: 0.85 }, transition: { type: 'spring', stiffness: 500, damping: 22 } };
+const press = { whileTap: { scale: 0.92 }, transition: { duration: 0.15, ease: [0.22, 1, 0.36, 1] } };
 
 export function PlayButton({ size = 'sm' }) {
   const isPlaying = useStore((s) => s.isPlaying);
@@ -18,19 +18,18 @@ export function PlayButton({ size = 'sm' }) {
   return (
     <motion.button
       {...press}
-      whileHover={{ scale: 1.06 }}
       type="button"
       onClick={togglePlay}
       aria-label={isPlaying ? 'Pause' : 'Play'}
-      className={`relative shrink-0 ${box} rounded-full bg-white text-black flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(255,255,255,0.45)]`}
+      className={`relative shrink-0 ${box} rounded-full bg-white text-black flex items-center justify-center`}
     >
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.span
           key={isPlaying ? 'pause' : 'play'}
-          initial={{ scale: 0.4, opacity: 0, rotate: -30 }}
-          animate={{ scale: 1, opacity: 1, rotate: 0 }}
-          exit={{ scale: 0.4, opacity: 0, rotate: 30 }}
-          transition={{ duration: 0.16 }}
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.8, opacity: 0 }}
+          transition={{ duration: 0.12 }}
           className="flex"
         >
           {isPlaying ? <Pause size={icon} fill="currentColor" /> : <Play size={icon} fill="currentColor" className="translate-x-[1px]" />}
@@ -38,7 +37,7 @@ export function PlayButton({ size = 'sm' }) {
       </AnimatePresence>
       {/* A ring, not a replacement icon, so you can still pause while buffering. */}
       {isLoading && isPlaying && (
-        <span className="absolute -inset-1 rounded-full border-2 border-transparent border-t-[#fa2d48] border-r-[#9b4dff] animate-spin" />
+        <span className="absolute -inset-1 rounded-full border-2 border-transparent border-t-[#fa2d48] border-r-[#fa2d48] animate-spin" />
       )}
     </motion.button>
   );

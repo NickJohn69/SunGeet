@@ -89,7 +89,7 @@ export default function LoginModal({ isOpen, onClose }) {
 
           <button 
             onClick={onClose} 
-            className="p-2 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition-all"
+            className="p-2 rounded-full text-white/40 hover:text-white hover:bg-white/5 transition"
           >
             <X size={20} />
           </button>
@@ -127,7 +127,7 @@ export default function LoginModal({ isOpen, onClose }) {
                   placeholder="Display Name" 
                   value={name} 
                   onChange={e => setName(e.target.value)} 
-                  className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition-all placeholder:text-white/20" 
+                  className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition placeholder:text-white/20" 
                 />
               </div>
             )}
@@ -140,7 +140,7 @@ export default function LoginModal({ isOpen, onClose }) {
                 placeholder="Email Address" 
                 value={email} 
                 onChange={e => setEmail(e.target.value)} 
-                className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition-all placeholder:text-white/20" 
+                className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition placeholder:text-white/20" 
               />
             </div>
 
@@ -154,7 +154,7 @@ export default function LoginModal({ isOpen, onClose }) {
                     placeholder="Password" 
                     value={password} 
                     onChange={e => setPassword(e.target.value)} 
-                    className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition-all placeholder:text-white/20" 
+                    className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white/5 text-sm text-white border border-white/5 outline-none focus:border-[#fa2d48] transition placeholder:text-white/20" 
                   />
                 </div>
 
@@ -175,7 +175,7 @@ export default function LoginModal({ isOpen, onClose }) {
             <button 
               type="submit" 
               disabled={isLoading} 
-              className="w-full py-4 rounded-xl bg-[#fa2d48] text-white text-sm font-black tracking-widest uppercase hover:bg-[#fa2d48]/90 transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
+              className="w-full py-4 rounded-xl bg-[#fa2d48] text-white text-sm font-black tracking-widest uppercase hover:bg-[#fa2d48]/90 transition shadow-lg active:scale-95 disabled:opacity-50 disabled:active:scale-100 flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <Loader2 size={18} className="animate-spin" />

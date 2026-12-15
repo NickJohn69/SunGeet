@@ -79,11 +79,10 @@ export default function PlaylistsPage() {
                   initial={{ opacity: 0, y: 16 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  whileHover={{ y: -6 }}
                   whileTap={{ scale: 0.96 }}
                   className="group glass-tile rounded-3xl p-3 text-left min-w-0"
                 >
-                  <span className="sheen aspect-square rounded-2xl bg-gradient-to-br from-[#fa2d48]/45 to-[#9b4dff]/45 flex items-center justify-center overflow-hidden">
+                  <span className="sheen aspect-square rounded-2xl bg-white/[0.06] flex items-center justify-center overflow-hidden">
                     {p.playlist_songs?.[0]?.thumbnail ? (
                       <img src={p.playlist_songs[0].thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover" />
                     ) : (

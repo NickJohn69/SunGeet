@@ -142,7 +142,8 @@ export async function GET(request) {
         thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
       }
 
-      const durationText = v.duration?.text || v.duration?.toString() || '0:00';
+      // Live streams have no length.
+      const durationText = v.duration?.seconds ? v.duration.text : '';
       const durationSeconds = v.duration?.seconds || 0;
 
       return {

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import usePlayback from '../store/usePlaybackStore';
+import useStore from '../store/useStore';
 import { seek } from '../lib/audioEngine';
 
 export const formatTime = (time) => {
@@ -26,6 +27,7 @@ export default function SeekBar({ layout = 'inline', className = '' }) {
   const [drag, setDrag] = useState(null); // ratio while dragging
   const [hover, setHover] = useState(null);
   const dragging = useRef(false);
+  const live = useStore((s) => s.currentSong?.durationSeconds === 0);
 
   const enabled = duration > 0;
   const ratio = drag ?? (enabled ? clamp(currentTime / duration) : 0);
@@ -74,6 +76,11 @@ export default function SeekBar({ layout = 'inline', className = '' }) {
     seek(target);
   };
 
+  // A live stream has no timeline to scrub.
+  if (live) {
+    return <div className={`flex items-center justify-center h-7 text-[11px] font-bold uppercase tracking-widest text-[#ff6b81] ${className}`}>Live</div>;
+  }
+
   const track = (
     <div
       role="slider"
@@ -92,14 +99,14 @@ export default function SeekBar({ layout = 'inline', className = '' }) {
       className="group/seek relative flex-1 min-w-0 h-7 flex items-center cursor-pointer touch-none select-none rounded-full"
     >
       <div className={`relative w-full rounded-full overflow-hidden bg-white/15 pointer-events-none transition-[height] duration-200 ${drag !== null ? 'h-3' : 'h-[5px] group-hover/seek:h-2'}`}>
-        <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${enabled ? clamp(buffered / duration) * 100 : 0}%` }} />
+        <div className="absolute inset-0 origin-left bg-white/20" style={{ transform: `scaleX(${enabled ? clamp(buffered / duration) : 0})` }} />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[#fa2d48] via-[#e0409a] to-[#b27bff]"
-          style={{ width: `${ratio * 100}%`, transition: drag === null ? 'width 0.25s linear' : 'none' }}
+          className="absolute inset-0 origin-left bg-[#fa2d48]"
+          style={{ transform: `scaleX(${ratio})`, transition: drag === null ? 'transform 0.25s linear' : 'none' }}
         />
       </div>
       <div
-        className={`absolute w-3.5 h-3.5 -ml-[7px] rounded-full bg-white shadow-[0_0_12px_rgba(255,255,255,0.7)] pointer-events-none ${
+        className={`absolute w-3.5 h-3.5 -ml-[7px] rounded-full bg-white pointer-events-none ${
           drag !== null
             ? 'scale-125 opacity-100'
             : 'opacity-0 group-hover/seek:opacity-100 group-focus-visible/seek:opacity-100 [@media(pointer:coarse)]:opacity-100'

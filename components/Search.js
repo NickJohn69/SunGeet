@@ -58,7 +58,7 @@ export default function Search() {
             <SearchIcon size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20 group-focus-within:text-white/60 transition-colors" />
             <input
               type="text"
-              className="w-full pl-12 pr-4 py-3 bg-[#1c1c1e] border border-white/5 rounded-xl text-lg text-white placeholder:text-white/20 focus:outline-none focus:bg-[#2c2c2e] transition-all"
+              className="w-full pl-12 pr-4 py-3 bg-[#1c1c1e] border border-white/5 rounded-xl text-lg text-white placeholder:text-white/20 focus:outline-none focus:bg-[#2c2c2e] transition"
               placeholder="Artists, Songs, Lyrics, and More"
               value={query}
               onChange={(e) => {

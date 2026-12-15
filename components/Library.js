@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Play, Shuffle, Sparkles, Flame, Disc3 } from 'lucide-react';
 import useStore, { getPersonalisedQueries, getTopArtists } from '../store/useStore';
@@ -60,17 +61,16 @@ function Hero({ songs }) {
             key={song.id}
             type="button"
             onClick={() => playFrom(song, songs)}
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: i * 0.08, type: 'spring', damping: 22 }}
-            whileTap={{ scale: 0.97 }}
-            className="group sheen shrink-0 snap-start w-[85%] sm:w-[440px] aspect-[16/10] rounded-[2rem] text-left border border-white/10 shadow-2xl"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.04, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            whileTap={{ scale: 0.98 }}
+            className="group sheen shrink-0 snap-start w-[85%] sm:w-[440px] aspect-[16/10] rounded-[2rem] text-left border border-white/10"
           >
-            <img src={song.thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+            <img src={song.thumbnail} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
             <span className="liquid-glass !absolute left-3 right-3 bottom-3 flex items-center gap-3 rounded-3xl p-3">
               <span className="flex-1 min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-[#ff8a9b]">{i === 0 ? "Editor's pick" : 'New release'}</span>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-white/50">{i === 0 ? "Editor's pick" : 'New release'}</span>
                 <span className="block font-bold truncate">{song.title}</span>
                 <span className="block text-xs text-white/60 truncate">{song.author}</span>
               </span>
@@ -90,6 +90,8 @@ function Hero({ songs }) {
 function HomeContent() {
   const fetchPlaylists = useStore((s) => s.fetchPlaylists);
   const playFrom = useStore((s) => s.playFrom);
+  const setAesthetic = useStore((s) => s.setAesthetic);
+  const isHome = usePathname() === '/';
 
   // Snapshot history once, so playing a song doesn't reshuffle the page.
   const [history] = useState(() => ({ artists: getTopArtists(4), queries: getPersonalisedQueries().slice(0, 4) }));
@@ -116,9 +118,16 @@ function HomeContent() {
         eyebrow={greeting()}
         title={hasHistory ? 'For You' : 'Discover'}
         action={
-          <button type="button" onClick={shuffleAll} disabled={!trending?.length} className="accent-fill sheen rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 active:scale-95 transition-transform disabled:opacity-50">
-            <Shuffle size={17} /> Shuffle
-          </button>
+          <div className="flex items-center gap-2">
+            {isHome && (
+              <button type="button" onClick={() => setAesthetic(true)} className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-bold flex items-center gap-2 hover:bg-white/10 active:scale-95 transition">
+                <Disc3 size={17} /> Aesthetic
+              </button>
+            )}
+            <button type="button" onClick={shuffleAll} disabled={!trending?.length} className="accent-fill rounded-full px-5 py-2.5 text-sm font-bold flex items-center gap-2 active:scale-95 transition disabled:opacity-50">
+              <Shuffle size={17} /> Shuffle
+            </button>
+          </div>
         }
       />
 

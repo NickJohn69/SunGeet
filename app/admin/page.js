@@ -161,14 +161,14 @@ export default function AdminDashboard() {
             <button
               onClick={fetchAdminStats}
               disabled={loading}
-              className="p-3 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all active:scale-95 text-white/70 hover:text-white"
+              className="p-3 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition active:scale-95 text-white/70 hover:text-white"
               title="Refresh statistics"
             >
               <RefreshCw size={18} className={loading ? 'animate-spin text-[#fa2d48]' : ''} />
             </button>
 
             <div className="flex items-center gap-3 bg-white/5 border border-white/10 px-4 py-2.5 rounded-2xl">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#fa2d48] to-[#af52de] flex items-center justify-center font-bold text-sm shadow-md">
+              <div className="w-9 h-9 rounded-full bg-[#fa2d48] flex items-center justify-center font-bold text-sm shadow-md">
                 {user?.email?.[0]?.toUpperCase()}
               </div>
               <div className="text-left">
@@ -199,7 +199,7 @@ export default function AdminDashboard() {
           <>
             {/* ── Metric Cards Grid ──────────────────────────────── */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Total Accounts</span>
                   <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center"><Users size={18} /></div>
@@ -210,7 +210,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-[#fa2d48]/30 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-[#fa2d48]/30 transition">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Premium Subscribers</span>
                   <div className="w-9 h-9 rounded-xl bg-[#fa2d48]/10 text-[#fa2d48] flex items-center justify-center"><Crown size={18} /></div>
@@ -221,7 +221,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Free Tier</span>
                   <div className="w-9 h-9 rounded-xl bg-white/5 text-white/60 flex items-center justify-center"><Zap size={18} /></div>
@@ -230,7 +230,7 @@ export default function AdminDashboard() {
                 <p className="text-[11px] text-white/40 mt-2">Standard access</p>
               </div>
 
-              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition-all">
+              <div className="glass-tile rounded-3xl p-6 relative overflow-hidden group hover:border-white/15 transition">
                 <div className="flex items-center justify-between text-white/40 group-hover:text-white transition-colors mb-4">
                   <span className="text-xs font-mono uppercase tracking-wider font-semibold">Playlists Created</span>
                   <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center"><ListMusic size={18} /></div>
@@ -306,7 +306,7 @@ export default function AdminDashboard() {
                                   <div className="flex items-center gap-3">
                                     <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                                       u.plan === 'premium'
-                                        ? 'bg-gradient-to-tr from-[#fa2d48] to-[#af52de] text-white shadow-md'
+                                        ? 'bg-[#fa2d48] text-white shadow-md'
                                         : 'bg-white/10 text-white/60'
                                     }`}>
                                       {(u.display_name || u.email)?.[0]?.toUpperCase() || '?'}
@@ -382,7 +382,7 @@ export default function AdminDashboard() {
                                         setEditingUserId(u.user_id);
                                         setEditPlan(u.plan);
                                       }}
-                                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-white/5 border border-white/10 hover:bg-[#fa2d48]/10 hover:border-[#fa2d48]/30 hover:text-[#fa2d48] transition-all opacity-80 group-hover:opacity-100"
+                                      className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-white/5 border border-white/10 hover:bg-[#fa2d48]/10 hover:border-[#fa2d48]/30 hover:text-[#fa2d48] transition opacity-80 group-hover:opacity-100"
                                     >
                                       Change Plan
                                     </button>
@@ -429,7 +429,7 @@ export default function AdminDashboard() {
                     <button
                       type="submit"
                       disabled={promoLoading || !promotionalEmail}
-                      className="w-full py-2.5 bg-[#fa2d48] hover:bg-[#fa2d48]/90 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="w-full py-2.5 bg-[#fa2d48] hover:bg-[#fa2d48]/90 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-2"
                     >
                       {promoLoading ? <Loader2 size={14} className="animate-spin" /> : 'Upgrade User to Premium'}
                     </button>
@@ -458,7 +458,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-white/30 rounded-full transition-all duration-500"
+                          className="h-full bg-white/30 rounded-full transition duration-500"
                           style={{ width: `${stats.total_users ? ((stats.free_users || 0) / stats.total_users * 100) : 0}%` }}
                         />
                       </div>
@@ -471,7 +471,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-[#fa2d48] to-[#af52de] rounded-full transition-all duration-500"
+                          className="h-full bg-[#fa2d48] rounded-full transition duration-500"
                           style={{ width: `${stats.total_users ? ((stats.premium_users || 0) / stats.total_users * 100) : 0}%` }}
                         />
                       </div>

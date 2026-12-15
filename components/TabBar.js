@@ -26,7 +26,7 @@ export default function TabBar() {
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-all active:scale-90 ${
+              className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition active:scale-90 ${
                 active ? 'text-white' : 'text-white/45'
               }`}
             >
@@ -34,7 +34,7 @@ export default function TabBar() {
                 <motion.span
                   layoutId="tab-pill"
                   className="absolute inset-0 rounded-[1.35rem] bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
                 />
               )}
               <Icon size={20} className={`relative ${active ? 'text-[#ff6b81]' : ''}`} />

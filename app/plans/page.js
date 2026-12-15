@@ -45,7 +45,7 @@ export default function PlansPage() {
       price: '0',
       period: 'forever',
       description: 'Get started with the essentials',
-      color: 'from-white/10 to-white/5',
+      color: 'bg-white/[0.04]',
       borderColor: 'border-white/10',
       accentColor: 'text-white/60',
       features: [
@@ -63,7 +63,7 @@ export default function PlansPage() {
       price: '100',
       period: '/month',
       description: 'The ultimate music experience',
-      color: 'from-[#fa2d48]/20 to-[#af52de]/10',
+      color: 'bg-[#fa2d48]/[0.07]',
       borderColor: 'border-[#fa2d48]/30',
       accentColor: 'text-[#fa2d48]',
       badge: 'MOST POPULAR',
@@ -92,7 +92,7 @@ export default function PlansPage() {
           </div>
           <h1 className="text-[44px] font-black tracking-tight leading-none mb-4">
             Unlock the Full<br />
-            <span className="bg-gradient-to-r from-[#fa2d48] to-[#af52de] bg-clip-text text-transparent">SunGeet Experience</span>
+            <span className="text-[#fa2d48]">SunGeet Experience</span>
           </h1>
           <p className="text-white/40 text-sm font-medium max-w-md mx-auto">
             Choose the plan that's right for you. Upgrade anytime to enjoy premium features.
@@ -112,13 +112,13 @@ export default function PlansPage() {
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`relative bg-gradient-to-br ${plan.color} border ${plan.borderColor} rounded-[2.5rem] p-8 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl group ${
+              className={`relative ${plan.color} border ${plan.borderColor} rounded-[2.5rem] p-8 transition duration-500 group ${
                 mounted && userPlan === plan.id ? 'ring-2 ring-[#fa2d48]/50' : ''
               }`}
             >
               {/* Badge */}
               {plan.badge && (
-                <div className="absolute -top-3 left-8 bg-gradient-to-r from-[#fa2d48] to-[#ff6b6b] text-white text-[9px] font-black uppercase tracking-[0.2em] px-4 py-1.5 rounded-full shadow-lg">
+                <div className="absolute -top-3 left-8 bg-[#fa2d48] text-white text-[9px] font-black uppercase tracking-[0.2em] px-4 py-1.5 rounded-full shadow-lg">
                   {plan.badge}
                 </div>
               )}
@@ -161,11 +161,11 @@ export default function PlansPage() {
                   if (plan.id === 'free' && userPlan !== 'free') handleDowngrade();
                 }}
                 disabled={plan.disabled || isProcessing}
-                className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition-all active:scale-95 flex items-center justify-center gap-2 ${
+                className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-xs transition active:scale-95 flex items-center justify-center gap-2 ${
                   plan.disabled
                     ? 'bg-white/5 text-white/20 cursor-default'
                     : plan.id === 'premium'
-                    ? 'bg-gradient-to-r from-[#fa2d48] to-[#ff453a] text-white shadow-lg shadow-[#fa2d48]/20 hover:shadow-[#fa2d48]/40'
+                    ? 'bg-[#fa2d48] text-white hover:bg-[#e5263f]'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >

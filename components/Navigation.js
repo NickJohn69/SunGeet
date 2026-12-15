@@ -101,7 +101,7 @@ export default function Navigation() {
               <button 
                 type="submit"
                 aria-label="Search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center accent-fill rounded-full text-white opacity-0 group-focus-within:opacity-100 sm:group-hover:opacity-100 transition-all active:scale-90"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center accent-fill rounded-full text-white opacity-0 group-focus-within:opacity-100 sm:group-hover:opacity-100 transition active:scale-90"
               >
                  <ArrowRight size={18} />
               </button>
@@ -125,7 +125,7 @@ export default function Navigation() {
                         </span>
                       ) : (
                         userPlan === 'premium' ? (
-                          <span className="inline-flex items-center gap-1 bg-gradient-to-r from-[#fa2d48]/20 to-[#af52de]/20 text-[#fa2d48] px-2 py-0.5 rounded-full">
+                          <span className="inline-flex items-center gap-1 bg-[#fa2d48]/15 text-[#fa2d48] px-2 py-0.5 rounded-full">
                             <Crown size={9} />
                             <span className="text-[8px] font-black uppercase tracking-widest">{planDetails?.display_name || 'Premium'}</span>
                           </span>
@@ -138,12 +138,12 @@ export default function Navigation() {
                       {user.user_metadata?.display_name || user.email?.split('@')[0]}
                     </p>
                   </div>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-xs shadow-lg transition-all ${
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-xs shadow-lg transition ${
                     isSuperAdmin()
-                      ? 'bg-black border border-[#fa2d48]/50 ring-2 ring-[#fa2d48]/20 shadow-[0_0_15px_rgba(250,45,72,0.3)]'
+                      ? 'bg-black border border-[#fa2d48]/50 ring-2 ring-[#fa2d48]/20'
                       : userPlan === 'premium' 
-                        ? 'bg-gradient-to-br from-[#fa2d48] to-[#af52de]' 
-                        : 'bg-gradient-to-br from-[#fa2d48] to-[#ff453a]'
+                        ? 'bg-[#fa2d48]' 
+                        : 'bg-[#fa2d48]'
                   }`}>
                     {(user.user_metadata?.display_name || user.email)[0].toUpperCase()}
                   </div>
@@ -166,13 +166,13 @@ export default function Navigation() {
                         <div className="p-1">
                            <button 
                              onClick={() => { setIsSettingsOpen(true); setIsProfileDropdownOpen(false); }}
-                             className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-white/60 hover:text-white hover:bg-white/5 rounded-xl transition-all"
+                             className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-white/60 hover:text-white hover:bg-white/5 rounded-xl transition"
                            >
                               <Settings size={18} /> Settings
                            </button>
                            <button 
                              onClick={() => { logout(); setIsProfileDropdownOpen(false); }}
-                             className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#fa2d48] hover:bg-white/5 rounded-xl transition-all"
+                             className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#fa2d48] hover:bg-white/5 rounded-xl transition"
                            >
                               <LogOut size={18} /> Sign Out
                            </button>
@@ -185,7 +185,7 @@ export default function Navigation() {
               mounted && (
                 <button
                   onClick={() => setIsLoginOpen(true)}
-                  className="flex items-center gap-2 px-4 sm:px-6 py-2.5 whitespace-nowrap bg-white text-black text-[10px] sm:text-xs font-black sm:tracking-widest uppercase rounded-full hover:bg-white/90 active:scale-95 transition-all shadow-xl"
+                  className="flex items-center gap-2 px-4 sm:px-6 py-2.5 whitespace-nowrap bg-white text-black text-[10px] sm:text-xs font-black sm:tracking-widest uppercase rounded-full hover:bg-white/90 active:scale-95 transition shadow-xl"
                 >
                   Sign In
                 </button>
@@ -218,7 +218,7 @@ export default function Navigation() {
                             type="text" 
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
-                            className="w-full pl-10 pr-10 py-3 bg-white/5 border border-white/5 rounded-xl text-sm font-bold text-white outline-none focus:border-[#fa2d48]/30 transition-all"
+                            className="w-full pl-10 pr-10 py-3 bg-white/5 border border-white/5 rounded-xl text-sm font-bold text-white outline-none focus:border-[#fa2d48]/30 transition"
                             placeholder="Your Name"
                           />
                           {updateSuccess && <Check size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-green-500 animate-fade-in" />}
@@ -228,7 +228,7 @@ export default function Navigation() {
                     <button 
                       type="submit" 
                       disabled={isUpdating}
-                      className="w-full py-3.5 bg-[#fa2d48] rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg hover:bg-[#fa2d48]/90 transition-all active:scale-95 flex items-center justify-center gap-2"
+                      className="w-full py-3.5 bg-[#fa2d48] rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg hover:bg-[#fa2d48]/90 transition active:scale-95 flex items-center justify-center gap-2"
                     >
                        {isUpdating ? <Loader2 size={16} className="animate-spin" /> : 'Update Profile'}
                     </button>
@@ -239,7 +239,7 @@ export default function Navigation() {
                     <button 
                       onClick={handleResetPassword}
                       disabled={isResetting}
-                      className="w-full p-4 bg-white/5 rounded-xl flex items-center justify-between hover:bg-white/10 transition-all active:scale-[0.98] group"
+                      className="w-full p-4 bg-white/5 rounded-xl flex items-center justify-between hover:bg-white/10 transition active:scale-[0.98] group"
                     >
                        <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-white/40 group-hover:text-[#fa2d48] transition-colors">

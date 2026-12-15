@@ -20,7 +20,7 @@ export default function PremiumGuard({ isOpen, onClose, featureName }) {
         </button>
 
         <div className="p-10 text-center">
-          <div className="w-20 h-20 bg-gradient-to-br from-[#fa2d48] to-[#af52de] rounded-3xl flex items-center justify-center text-white mx-auto mb-8 shadow-[0_0_40px_rgba(250,45,72,0.4)] animate-bounce-slow">
+          <div className="w-20 h-20 bg-[#fa2d48] rounded-3xl flex items-center justify-center text-white mx-auto mb-8">
             <Crown size={40} />
           </div>
 
@@ -37,7 +37,7 @@ export default function PremiumGuard({ isOpen, onClose, featureName }) {
                 // Logic to start upgrade flow or redirect to plans
                 window.location.href = '/plans';
               }}
-              className="w-full py-4 bg-[#fa2d48] rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-[#fa2d48]/90 transition-all active:scale-95 flex items-center justify-center gap-2"
+              className="w-full py-4 bg-[#fa2d48] rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-[#fa2d48]/90 transition active:scale-95 flex items-center justify-center gap-2"
             >
               <Sparkles size={16} /> Get Premium
             </button>

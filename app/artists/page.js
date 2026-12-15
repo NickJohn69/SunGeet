@@ -78,7 +78,7 @@ export default function ArtistsPage() {
          {selectedArtist && (
            <button 
              onClick={() => setSelectedArtist(null)}
-             className="text-xs font-black uppercase tracking-widest text-[#fa2d48] px-4 py-2 bg-white/5 rounded-full hover:bg-white/10 transition-all"
+             className="text-xs font-black uppercase tracking-widest text-[#fa2d48] px-4 py-2 bg-white/5 rounded-full hover:bg-white/10 transition"
            >
              Back to Search
            </button>
@@ -114,8 +114,8 @@ export default function ArtistsPage() {
                   onClick={() => fetchArtistSongs(artist)}
                   className="group cursor-pointer text-center"
                 >
-                  <div className="relative aspect-square rounded-full overflow-hidden mb-4 shadow-xl border-4 border-transparent group-hover:border-[#fa2d48]/30 transition-all duration-500">
-                    <img src={artist.thumbnail || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&h=200&fit=crop'} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                  <div className="relative aspect-square rounded-full overflow-hidden mb-4 shadow-xl border-4 border-transparent group-hover:border-[#fa2d48]/30 transition duration-500">
+                    <img src={artist.thumbnail || 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200&h=200&fit=crop'} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                        <User size={32} className="text-white" />
                     </div>
@@ -135,11 +135,11 @@ export default function ArtistsPage() {
                      onClick={() => fetchArtistSongs(artist)}
                      className="group cursor-pointer text-center"
                    >
-                     <div className="relative aspect-square rounded-full overflow-hidden mb-4 shadow-xl border-4 border-transparent group-hover:border-[#fa2d48]/30 transition-all duration-500">
+                     <div className="relative aspect-square rounded-full overflow-hidden mb-4 shadow-xl border-4 border-transparent group-hover:border-[#fa2d48]/30 transition duration-500">
                         {artist.thumbnail ? (
-                           <img src={artist.thumbnail} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                           <img src={artist.thumbnail} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                         ) : (
-                           <div className="w-full h-full bg-white/5 flex items-center justify-center group-hover:bg-[#fa2d48]/10 transition-all">
+                           <div className="w-full h-full bg-white/5 flex items-center justify-center group-hover:bg-[#fa2d48]/10 transition">
                               <User size={40} className="text-white/10 group-hover:text-[#fa2d48] transition-colors" />
                            </div>
                         )}
@@ -161,7 +161,7 @@ export default function ArtistsPage() {
       ) : (
         <div className="animate-fade-in">
            <div className="flex flex-col md:flex-row items-center gap-8 mb-12">
-              <div className="w-48 h-48 rounded-full bg-gradient-to-tr from-[#fa2d48] to-[#ff453a] flex items-center justify-center shadow-2xl shadow-[#fa2d48]/20 overflow-hidden">
+              <div className="w-48 h-48 rounded-full bg-white/[0.06] flex items-center justify-center overflow-hidden">
                  {selectedArtist.thumbnail ? (
                     <img src={selectedArtist.thumbnail} className="w-full h-full object-cover" />
                  ) : (

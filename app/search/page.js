@@ -51,15 +51,15 @@ function SearchContent() {
                 key={cat.name}
                 type="button"
                 onClick={() => search(`${cat.name} songs`)}
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: i * 0.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="group sheen aspect-[16/10] rounded-3xl border border-white/10 text-left shadow-lg"
               >
-                <img src={`https://images.unsplash.com/${cat.img}?w=400&q=80`} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                <img src={`https://images.unsplash.com/${cat.img}?w=400&q=80`} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
                 <span className="absolute inset-0 opacity-45 group-hover:opacity-60 transition-opacity" style={{ backgroundColor: cat.color }} />
-                <span className="absolute left-4 bottom-3 text-lg font-black drop-shadow-lg">{cat.name}</span>
+                <span className="absolute left-4 bottom-3 text-lg font-black drop-shadow">{cat.name}</span>
               </motion.button>
             ))}
           </div>

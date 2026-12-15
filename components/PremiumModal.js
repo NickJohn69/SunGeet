@@ -61,7 +61,7 @@ export default function PremiumModal({ isOpen, onClose }) {
               {plans.map((plan) => (
                 <div 
                   key={plan.name}
-                  className={`relative p-8 rounded-[2rem] border transition-all duration-300 ${plan.recommended ? 'bg-white/5 border-[#fa2d48]/30 shadow-[0_20px_50px_rgba(250,45,72,0.1)] scale-105' : 'bg-transparent border-white/5 opacity-60'}`}
+                  className={`relative p-8 rounded-[2rem] border transition duration-300 ${plan.recommended ? 'bg-white/5 border-[#fa2d48]/30 shadow-[0_20px_50px_rgba(250,45,72,0.1)] scale-105' : 'bg-transparent border-white/5 opacity-60'}`}
                 >
                    {plan.recommended && (
                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-[#fa2d48] rounded-full text-[9px] font-black uppercase tracking-widest text-white">
@@ -91,7 +91,7 @@ export default function PremiumModal({ isOpen, onClose }) {
                    </div>
 
                    <button 
-                     className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all active:scale-95 shadow-lg ${plan.recommended ? 'bg-[#fa2d48] text-white hover:bg-[#fa2d48]/90' : 'bg-white/5 text-white/30 cursor-default'}`}
+                     className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-[10px] transition active:scale-95 shadow-lg ${plan.recommended ? 'bg-[#fa2d48] text-white hover:bg-[#fa2d48]/90' : 'bg-white/5 text-white/30 cursor-default'}`}
                    >
                       {plan.current ? 'Current Plan' : 'Grab Premium'}
                    </button>
