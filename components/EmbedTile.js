@@ -5,11 +5,18 @@ import { X } from 'lucide-react';
 import useStore from '../store/useStore';
 import usePlayback from '../store/usePlaybackStore';
 import { registerEmbedHost } from '../lib/audioEngine';
+import { YT_FALLBACK } from '../lib/streamOrigin';
 
 // YouTube's rules require its player to stay visible (at least 200×200) while it
 // plays, so it can't be hidden behind the app. It is always mounted, so the engine
 // can prepare it, but only shown when a song is actually playing through it.
 export default function EmbedTile() {
+  // Off by default: nothing from YouTube is created or shown.
+  if (!YT_FALLBACK) return null;
+  return <Tile />;
+}
+
+function Tile() {
   const host = useRef(null);
   const mode = usePlayback((s) => s.mode);
   const songId = useStore((s) => s.currentSong?.id);

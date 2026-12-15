@@ -20,6 +20,11 @@ Music keeps playing with the screen locked, with lock-screen controls (play/paus
 
 
 ## How playback works
+By default songs play **only** through the stream server, and no YouTube player is ever shown. If the stream
+server can't reach YouTube, the song shows "Streaming is unavailable right now". To let the app fall back to
+YouTube's embedded player instead (which must stay visible on screen), set `NEXT_PUBLIC_YT_FALLBACK=on`.
+
+When the fallback is on:
 SunGeet plays each song one of two ways and picks automatically:
 1. **Native** – an `<audio>` element fed by the stream server. Keeps playing with the screen off and shows
    lock-screen controls on iPhone and Android.
