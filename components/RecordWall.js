@@ -1,15 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CloudSun, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Bell, CloudSun, ListPlus, Mic2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import useStore, { getPersonalisedQueries } from '../store/useStore';
 import useAuthStore from '../store/authStore';
 import usePlayback from '../store/usePlaybackStore';
-import { togglePlay } from '../lib/audioEngine';
+import { seek, togglePlay } from '../lib/audioEngine';
 import LoginModal from './LoginModal';
 import Tabs from './aesthetic/Tabs';
 import { Notifications, Profile } from './aesthetic/Popups';
 import WallLyrics from './aesthetic/WallLyrics';
+import { formatTime } from './SeekBar';
 import { useMounted } from './ui';
 import s from './RecordWall.module.css';
 
@@ -427,6 +428,7 @@ function Wall() {
                     <span className={s.eq} aria-hidden="true"><i /><i /><i /><i /></span>
                   </div>
                 )}
+                <Timeline />
                 <div className={s.controls}>
                   <button type="button" aria-label="Previous" onClick={() => step(-1)}><SkipBack size={16} fill="currentColor" /></button>
                   <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>
@@ -434,6 +436,7 @@ function Wall() {
                   </button>
                   <button type="button" aria-label="Next" onClick={() => step(1)}><SkipForward size={16} fill="currentColor" /></button>
                 </div>
+                <ExtraControls song={song} compact={compact} />
               </div>
             </>
           )}
@@ -506,6 +509,74 @@ function Wall() {
       {popup === 'bell' && <Notifications onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
       {popup === 'profile' && <Profile fallbackAvatar={AVATAR} onClose={closePopup} onSignIn={() => setLoginOpen(true)} />}
       <LoginModal isOpen={loginOpen} onClose={() => setLoginOpen(false)} />
+    </div>
+  );
+}
+
+/** Timeline under the track name. Nothing seeks until the finger lifts. */
+function Timeline() {
+  const currentTime = usePlayback((st) => st.currentTime);
+  const duration = usePlayback((st) => st.duration);
+  const [drag, setDrag] = useState(null);
+  const shown = drag ?? currentTime;
+  const commit = () => {
+    if (drag === null) return;
+    seek(drag);
+    setDrag(null);
+  };
+  return (
+    <div className={s.timeline}>
+      <span>{formatTime(shown)}</span>
+      <input
+        type="range"
+        aria-label="Seek"
+        min="0"
+        max={duration || 0}
+        step="1"
+        disabled={!duration}
+        value={Math.min(shown, duration || 0)}
+        style={{ '--fill': `${duration ? (Math.min(shown, duration) / duration) * 100 : 0}%` }}
+        onChange={(e) => setDrag(Number(e.target.value))}
+        onPointerUp={commit}
+        onPointerCancel={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span>{formatTime(duration)}</span>
+    </div>
+  );
+}
+
+/** Shuffle, repeat, save, lyrics and volume: the controls beside play/pause. */
+function ExtraControls({ song, compact }) {
+  const shuffle = useStore((st) => st.shuffle);
+  const repeat = useStore((st) => st.repeat);
+  const volume = useStore((st) => st.volume);
+  const toggleShuffle = useStore((st) => st.toggleShuffle);
+  const toggleRepeat = useStore((st) => st.toggleRepeat);
+  const setVolume = useStore((st) => st.setVolume);
+  const openPlaylistPicker = useStore((st) => st.openPlaylistPicker);
+  const toggleLyricsMode = useStore((st) => st.toggleLyricsMode);
+  const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
+  const lastVolume = useRef(1);
+  const mute = () => {
+    if (volume > 0) {
+      lastVolume.current = volume;
+      setVolume(0);
+    } else setVolume(lastVolume.current || 1);
+  };
+  return (
+    <div className={s.extras}>
+      <button type="button" aria-label="Shuffle" aria-pressed={shuffle} className={shuffle ? s.on : undefined} onClick={toggleShuffle}><Shuffle size={14} /></button>
+      <button type="button" aria-label={`Repeat: ${repeat === 'none' ? 'off' : repeat}`} aria-pressed={repeat !== 'none'} className={repeat !== 'none' ? s.on : undefined} onClick={toggleRepeat}><RepeatIcon size={14} /></button>
+      <button type="button" aria-label="Add to playlist" onClick={() => openPlaylistPicker(song)}><ListPlus size={15} /></button>
+      <button type="button" aria-label="Lyrics" onClick={toggleLyricsMode}><Mic2 size={14} /></button>
+      {!compact && (
+        <>
+          <button type="button" aria-label={volume === 0 ? 'Unmute' : 'Mute'} onClick={mute}>{volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>
+          <input type="range" aria-label="Volume" min="0" max="1" step="0.01" value={volume} style={{ '--fill': `${volume * 100}%` }} onChange={(e) => setVolume(Number(e.target.value))} />
+        </>
+      )}
     </div>
   );
 }

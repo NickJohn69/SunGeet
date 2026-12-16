@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.vercel
+.claude
+.agents
+.env*
+*.log
+test_*
+debug_*
+*.m4a
+*.html
+!public/*.html

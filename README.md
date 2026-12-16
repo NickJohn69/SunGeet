@@ -19,6 +19,16 @@ Music keeps playing with the screen locked, with lock-screen controls (play/paus
 - On a phone, serve the app over **HTTPS** and use "Add to Home Screen" to install it.
 
 
+## Streaming from the cloud instead of your computer
+The repo has a `Dockerfile` that runs the stream server on any container host (Railway, Render, Fly.io or your own server).
+
+1. Create a service from this repository on the host; it builds the `Dockerfile` itself. No settings are needed.
+2. Open `https://<your-service-address>/api/stream?id=jNQXAC9IVRw`. If it shows `{"videoId":…}`, YouTube accepts that host.
+   If it shows `"YouTube is blocking this server"`, that host won't work: try a different one or region.
+3. In Vercel, set `NEXT_PUBLIC_STREAM_ORIGIN` to the service address (no trailing slash) and redeploy.
+
+Cloud hosts are often blocked by YouTube, so check step 2 before relying on one.
+
 ## How playback works
 By default songs play **only** through the stream server, and no YouTube player is ever shown. If the stream
 server can't reach YouTube, the song shows "Streaming is unavailable right now". To let the app fall back to

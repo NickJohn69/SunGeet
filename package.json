@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "go-live": "node scripts/go-live.mjs",
+    "go-live:status": "node scripts/go-live.mjs --status",
+    "go-live:stop": "node scripts/go-live.mjs --stop",
     "stream-server": "node scripts/update-ytdlp.mjs && next start -p 3456",
     "lint": "eslint"
   },
