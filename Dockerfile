@@ -12,7 +12,7 @@ COPY package.json package-lock.json ./
 # `npm run build` downloads the self-contained one instead (scripts/prepare-ytdlp.mjs).
 # `npm install`, not `npm ci`: the lock file comes from a newer npm than this image has,
 # and `ci` refuses any mismatch.
-RUN YOUTUBE_DL_SKIP_DOWNLOAD=1 npm install --include=dev --no-audit --no-fund
+RUN YOUTUBE_DL_SKIP_PYTHON_CHECK=1 YOUTUBE_DL_SKIP_DOWNLOAD=1 npm install --include=dev --no-audit --no-fund
 
 COPY . .
 RUN npm run build
