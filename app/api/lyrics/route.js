@@ -1,59 +1,27 @@
 import { NextResponse } from 'next/server';
 import { captionLyrics } from '../../../lib/captions';
+import { guesses, matchReading, sameArtist } from '../../../lib/lyricsMatch';
+import { ytMusicLyrics } from '../../../lib/ytMusicLyrics';
+import { corsHeaders, preflight } from '../../../lib/cors';
 
 export const runtime = 'nodejs';
 
 // Lyrics are only shown when they are provably this song:
 //  - the title must be the same song (not merely similar),
 //  - the artist must agree,
-//  - timed lyrics must also fit this recording's length to within a couple of seconds,
+//  - timed lyrics must also fit this recording's length to within a second or so,
 //    because a different edit drifts out of step.
-// Anything less shows nothing, never another song's words.
+// Anything less shows the words without timing, or nothing: never another song's words.
+//
+// Sources, best first:
+//  1. LRCLIB timed lyrics that fit this recording
+//  2. the uploader's own captions on this very video (when they are the song's words)
+//  3. plain lyrics from LRCLIB or YouTube Music
 const HEADERS = { 'User-Agent': 'SunGeet Music Player' };
-const TIMED_TOLERANCE = 2.5; // seconds
+const TIMED_TOLERANCE = 1.5; // seconds
 const cache = new Map();
 
-const NOISE = /\b(official|full|video|audio|lyric(s|al)?|music|song|hd|[248]k|1080p|visuali[sz]er|latest|new|version|cover|remix|slowed|reverb|trending|studio|live|(19|20)\d\d)\b/gi;
-
-const fold = (text = '') => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-const words = (text = '') => fold(text).match(/[\p{L}\p{N}]+/gu) || [];
-
-const tidy = (text = '') =>
-  text
-    .replace(/[([{][^)\]}]*[)\]}]/g, ' ')
-    .replace(/[^\p{L}\p{M}\p{N}'’&,. /-]/gu, ' ')
-    .replace(NOISE, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s\-,.]+|[\s\-,.]+$/g, '');
-
-/** Likely [track, artist] readings of a video title such as "Artist - Song | Film". */
-function guesses(rawTitle, rawArtist) {
-  const channel = tidy(rawArtist.replace(/\s*-\s*Topic$|VEVO$/i, ''));
-  const [head] = rawTitle.split(/\s*[|｜]\s*/);
-  const parts = head.split(/\s+[-–—:]\s+/).map(tidy).filter(Boolean);
-  const readings = parts.length > 1 ? [[parts[1], parts[0]], [parts[0], parts[1]], [parts[0], channel]] : [[parts[0] || tidy(rawTitle), channel]];
-  // "Kasari / कसरी": either half names the song.
-  return readings.flatMap(([track, artist]) => [[track, artist], ...track.split(/\s*\/\s*/).filter((p) => p !== track).map((p) => [p, artist])]).filter(([track]) => track);
-}
-
-/** Same song: the title words agree almost completely in both directions. */
-function sameTitle(candidate, readings) {
-  const a = new Set(words(tidy(candidate)));
-  if (!a.size) return false;
-  return readings.some(([track]) => {
-    const b = new Set(words(track));
-    if (!b.size) return false;
-    const shared = [...a].filter((w) => b.has(w)).length;
-    return shared / Math.max(a.size, b.size) >= 0.85;
-  });
-}
-
-function sameArtist(candidateArtist, rawTitle, rawArtist) {
-  const ours = new Set(words(`${rawTitle} ${rawArtist}`).filter((w) => w.length > 2));
-  return words(candidateArtist).some((w) => w.length > 2 && ours.has(w));
-}
-
-async function getJson(url, ms = 6000) {
+async function getJson(url, ms = 5000) {
   // One retry: a busy or rate-limited reply must not read as "no lyrics".
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -61,7 +29,7 @@ async function getJson(url, ms = 6000) {
       if (res.ok) return await res.json();
       if (res.status === 404) return null; // a clean "not found"
     } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await new Promise((resolve) => setTimeout(resolve, 600));
   }
   return null;
 }
@@ -81,30 +49,39 @@ async function lrclib(rawTitle, rawArtist, duration) {
   const candidates = lists
     .flat()
     .filter((r) => r && r.id && !seen.has(r.id) && seen.add(r.id) && (r.syncedLyrics || r.plainLyrics))
-    .filter((r) => sameTitle(r.trackName, readings) && sameArtist(r.artistName, rawTitle, rawArtist));
+    .filter((r) => {
+      const reading = matchReading(r.trackName, readings);
+      return reading && sameArtist(r.artistName, rawTitle, rawArtist, reading);
+    });
 
   const gap = (r) => (duration > 0 ? Math.abs((r.duration || 0) - duration) : Infinity);
   const timed = candidates.filter((r) => r.syncedLyrics && gap(r) <= TIMED_TOLERANCE).sort((a, b) => gap(a) - gap(b))[0];
-  if (timed) return { synced: timed.syncedLyrics, plain: timed.plainLyrics, hit: timed };
-
-  // Right song, but no timing that fits this recording: the words, without a moving highlight.
-  const plain = candidates.find((r) => r.plainLyrics);
-  return plain ? { synced: null, plain: plain.plainLyrics, hit: plain } : null;
-}
-
-async function find(id, title, artist, duration) {
-  const found = await lrclib(title, artist, duration);
-  if (found?.synced) return { syncedLyrics: found.synced, lyrics: found.plain, source: 'lrclib', match: describe(found.hit) };
-
-  // Captions that the uploader wrote by hand are timed to this very video.
-  const captions = id ? await captionLyrics(id).catch(() => null) : null;
-  if (captions) return { syncedLyrics: captions, lyrics: null, source: 'captions', match: 'uploader captions' };
-
-  if (found?.plain) return { syncedLyrics: null, lyrics: found.plain, source: 'lrclib', match: describe(found.hit) };
-  return { syncedLyrics: null, lyrics: null, source: null };
+  const plain = (timed || candidates.find((r) => r.plainLyrics))?.plainLyrics || null;
+  return { timed, plain, plainHit: candidates.find((r) => r.plainLyrics) };
 }
 
 const describe = (r) => `${r.trackName} — ${r.artistName} (${Math.round(r.duration || 0)}s)`;
+
+async function find(id, title, artist, duration) {
+  const [lr, ytm] = await Promise.all([lrclib(title, artist, duration), ytMusicLyrics(title, artist)]);
+  const plain = lr.plain || ytm?.plain || null;
+
+  if (lr.timed) {
+    return { syncedLyrics: lr.timed.syncedLyrics, lyrics: plain, source: 'LRCLIB', match: describe(lr.timed) };
+  }
+
+  // Captions the uploader wrote are timed to this very video.
+  const captions = id ? await captionLyrics(id, plain || '').catch(() => null) : null;
+  if (captions) {
+    return { syncedLyrics: captions.lrc, lyrics: plain, source: 'Uploader captions', match: `captions (${captions.language})` };
+  }
+
+  if (lr.plain) return { syncedLyrics: null, lyrics: lr.plain, source: 'LRCLIB', match: describe(lr.plainHit) };
+  if (ytm) return { syncedLyrics: null, lyrics: ytm.plain, source: ytm.source, match: ytm.hit };
+  return { syncedLyrics: null, lyrics: null, source: null };
+}
+
+export const OPTIONS = preflight;
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -122,5 +99,5 @@ export async function GET(request) {
       cache.set(key, result);
     }
   }
-  return NextResponse.json(result);
+  return NextResponse.json(result, { headers: corsHeaders });
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import usePlayback from '../../store/usePlaybackStore';
 import { audioTime, seek } from '../../lib/audioEngine';
+import { lyricsUrl } from '../../lib/streamOrigin';
 import { parseLRC } from '../Lyrics';
 import s from './WallLyrics.module.css';
 
@@ -32,7 +33,7 @@ function useLyrics(song) {
       artist: song.author || '',
       duration,
     });
-    fetch(`/api/lyrics?${query}`)
+    fetch(lyricsUrl(query))
       .then((res) => res.json())
       .catch(() => ({}))
       .then((data) => !cancelled && setResult({ key, ...data }));
@@ -48,7 +49,6 @@ function useLyrics(song) {
 export default function WallLyrics({ song, style }) {
   const data = useLyrics(song);
   const duration = usePlayback((st) => st.duration);
-  const currentTime = usePlayback((st) => st.currentTime);
   const box = useRef(null);
   const holdUntil = useRef(0); // no auto-scroll while the reader is scrolling
   const [active, setActive] = useState(-1);
@@ -88,12 +88,7 @@ export default function WallLyrics({ song, style }) {
     if (line) el.scrollTo({ top: line.offsetTop - el.clientHeight * 0.34, behavior: 'smooth' });
   }, [active, lines]);
 
-  // Untimed lyrics have no moving highlight, only a gentle drift down.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || lines.length || !duration || Date.now() < holdUntil.current) return;
-    el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * Math.min(1, currentTime / duration), behavior: 'smooth' });
-  }, [currentTime, duration, lines.length]);
+  // Lyrics without timing are only shown: no highlight and no scrolling by themselves.
 
   const hold = () => (holdUntil.current = Date.now() + 4000);
   const message = !data ? 'Finding lyrics…' : !lines.length && !plain.length ? 'No exact lyrics for this one.' : null;

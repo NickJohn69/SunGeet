@@ -11,6 +11,7 @@ import useAuthStore from '../store/authStore';
 import PremiumGuard from './PremiumGuard';
 import SeekBar from './SeekBar';
 import usePlayback from '../store/usePlaybackStore';
+import { lyricsUrl } from '../lib/streamOrigin';
 import { next, previous, seek, togglePlay } from '../lib/audioEngine';
 import '../app/liquid-lyrics.css';
 
@@ -149,32 +150,42 @@ export default function Lyrics() {
     }
   }, [active, manualScrollPaused]);
 
-  // Fetch lyrics on song change or lyrics panel open
+  // Fetch lyrics on song change or lyrics panel open. A slow answer for the previous
+  // song must never land on the next one, so every request is cancelled when it is
+  // replaced.
   useEffect(() => {
-    const fetchLyrics = async () => {
-      if (!currentSong || !isLyricsMode) return;
+    if (!currentSong || !isLyricsMode) return;
+    const controller = new AbortController();
+
+    const load = async () => {
       setLoading(true);
       setLines([]);
       setPlain('');
       setManualScrollPaused(false);
       setGuardDismissed(false);
+
+      const duration = Math.round(usePlayback.getState().duration || currentSong.durationSeconds || 0);
+      const query = new URLSearchParams({
+        id: currentSong.id?.startsWith('local-') ? '' : currentSong.id || '',
+        title: currentSong.title || '',
+        artist: currentSong.author || '',
+        duration,
+      });
       try {
-        const res = await fetch(
-          `/api/lyrics?id=${encodeURIComponent(currentSong.id || '')}&title=${encodeURIComponent(currentSong.title || '')}&artist=${encodeURIComponent(currentSong.author || '')}&duration=${Math.round(usePlayback.getState().duration || currentSong.durationSeconds || 0)}`
-        );
+        const res = await fetch(lyricsUrl(query), { signal: controller.signal });
         const data = await res.json();
-        if (data.syncedLyrics) {
-          setLines(parseLRC(data.syncedLyrics));
-        } else {
-          setPlain(data.lyrics || 'No lyrics available for this track.');
-        }
-      } catch {
-        setPlain('No lyrics available for this track.');
-      } finally {
+        if (controller.signal.aborted) return;
+        if (data.syncedLyrics) setLines(parseLRC(data.syncedLyrics));
+        else setPlain(data.lyrics || 'No exact lyrics for this song.');
+        setLoading(false);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setPlain('No exact lyrics for this song.');
         setLoading(false);
       }
     };
-    fetchLyrics();
+    load();
+    return () => controller.abort();
   }, [currentSong?.id, currentSong?.title, currentSong?.author, currentSong?.durationSeconds, isLyricsMode]);
 
   // Fullscreen listener
