@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "go-live": "node scripts/go-live.mjs",
-    "stream-server": "node scripts/update-ytdlp.mjs && next start -p 3001",
+    "stream-server": "node scripts/update-ytdlp.mjs && next start -p 3456",
     "lint": "eslint"
   },
   "dependencies": {

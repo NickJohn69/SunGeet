@@ -8,13 +8,12 @@
 import { spawn, spawnSync } from 'child_process';
 import { existsSync } from 'fs';
 
-const PORT = 3001;
+const PORT = 3456;
 const isWin = process.platform === 'win32';
 const cloudflared = [
-  'cloudflared',
   'C:\\Program Files (x86)\\cloudflared\\cloudflared.exe',
   'C:\\Program Files\\cloudflared\\cloudflared.exe',
-].find((p) => p === 'cloudflared' || existsSync(p));
+].find((p) => existsSync(p)) || 'cloudflared';
 
 const children = [];
 const stop = () => children.forEach((c) => c.kill());
@@ -22,7 +21,14 @@ process.on('SIGINT', () => (stop(), process.exit(0)));
 process.on('exit', stop);
 
 function start(command, args, onLine) {
-  const child = spawn(command, args, { shell: isWin && command === 'npx' });
+  const child = spawn(command, args);
+  // Streaming is down if either process dies, so don't pretend otherwise.
+  child.on('error', (err) => (console.error(`Could not run ${command}: ${err.message}`), process.exit(1)));
+  child.on('exit', (code) => {
+    if (child.discarded) return;
+    console.error(`${command} stopped (code ${code}).`);
+    process.exit(1);
+  });
   children.push(child);
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (d) => onLine?.(d.toString()));
   return child;
@@ -32,19 +38,48 @@ console.log('1/4 Updating yt-dlp…');
 spawnSync(process.execPath, ['scripts/update-ytdlp.mjs'], { stdio: 'inherit' });
 
 console.log('2/4 Starting the stream server…');
-start('npx', ['next', 'start', '-p', String(PORT)], (t) => t.includes('Ready') && console.log('    stream server ready'));
+start(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], (t) => t.includes('Ready') && console.log('    stream server ready'));
 
 console.log('3/4 Opening the tunnel…');
-const address = await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('The tunnel did not start within 60 seconds')), 60000);
-  start(cloudflared, ['tunnel', '--url', `http://localhost:${PORT}`, '--no-autoupdate'], (text) => {
-    const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
-    if (match) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function openTunnel() {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('The tunnel did not start within 60 seconds')), 60000);
+    const child = start(cloudflared, ['tunnel', '--url', `http://localhost:${PORT}`, '--no-autoupdate'], (text) => {
+      const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+      if (!match) return;
       clearTimeout(timer);
-      resolve(match[0]);
-    }
+      resolve({ child, address: match[0] });
+    });
   });
-});
+}
+
+// Free tunnels sometimes hand out a name that never appears in public DNS.
+async function isPublic(url) {
+  const query = `https://cloudflare-dns.com/dns-query?name=${new URL(url).hostname}&type=A`;
+  for (let i = 0; i < 6; i++) {
+    await sleep(10000);
+    try {
+      const res = await fetch(query, { headers: { accept: 'application/dns-json' } });
+      if ((await res.json()).Answer?.length) return true;
+    } catch {}
+  }
+  return false;
+}
+
+let address = null;
+for (let attempt = 1; attempt <= 5 && !address; attempt++) {
+  const tunnel = await openTunnel();
+  if (await isPublic(tunnel.address)) {
+    address = tunnel.address;
+  } else {
+    console.log(`    ${tunnel.address} never became reachable, trying another…`);
+    tunnel.child.discarded = true;
+    tunnel.child.kill();
+  }
+}
+if (!address) throw new Error('Could not get a working tunnel address. Try again in a few minutes.');
 console.log(`    tunnel address: ${address}`);
 
 console.log('4/4 Updating Vercel and redeploying (about a minute)…');

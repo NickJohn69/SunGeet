@@ -125,8 +125,8 @@ Inspired by the power of music and open source.
 YouTube refuses requests from many cloud hosts, including Vercel. The site can stay on Vercel while a second
 copy of this app on your own computer does the streaming:
 
-1. On the computer: `npm run build`, then `npm run stream-server` (listens on port 3001).
-2. Expose it with a tunnel, e.g. `cloudflared tunnel --url http://localhost:3001`, and copy the `https://…` address.
+1. On the computer: `npm run build`, then `npm run stream-server` (listens on port 3456).
+2. Expose it with a tunnel, e.g. `cloudflared tunnel --url http://localhost:3456`, and copy the `https://…` address.
 3. In Vercel → Settings → Environment Variables, set `NEXT_PUBLIC_STREAM_ORIGIN` to that address and redeploy.
 4. Optional: on the computer, set `STREAM_ALLOWED_ORIGIN` to your site's URL so only it can use the stream server.
 
