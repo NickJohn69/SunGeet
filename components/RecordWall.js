@@ -245,7 +245,6 @@ function Wall() {
   const error = usePlayback((st) => st.error);
   const isPlaying = useStore((st) => st.isPlaying);
   const user = useAuthStore((st) => st.user);
-  const setAesthetic = useStore((st) => st.setAesthetic);
 
   const load = useCallback(() => {
     loadShelf().then((songs) => {
@@ -309,7 +308,7 @@ function Wall() {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || loginOpen || popup) return;
       const st = useStore.getState();
-      if (st.isNowPlayingOpen || st.isLyricsMode || st.pickerSong) return;
+      if (st.isLyricsMode || st.pickerSong) return;
       const el = e.target;
       if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -376,7 +375,6 @@ function Wall() {
               )}
               <Clock />
               <div className={s.icons}>
-                <button type="button" className={`${s.mono} ${s.classic}`} onClick={() => setAesthetic(false)}>Classic</button>
                 <button type="button" onClick={() => setPopup('bell')} aria-label="Notifications">
                   <Bell size={16} strokeWidth={1.5} />
                 </button>

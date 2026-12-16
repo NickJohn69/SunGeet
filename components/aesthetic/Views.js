@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ListMusic, ListPlus, Play, Plus, Trash2 } from 'lucide-react';
 import useStore, { getTopArtists, recordQuery } from '../../store/useStore';
 import useAuthStore from '../../store/authStore';
-import { searchMany } from '../Library';
+import { searchMany } from '../../lib/songSearch';
 import s from './Shell.module.css';
 
 function useJson(url) {

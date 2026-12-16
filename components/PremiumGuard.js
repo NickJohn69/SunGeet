@@ -38,7 +38,7 @@ export default function PremiumGuard({ isOpen, onClose, featureName }) {
               onClick={() => {
                 // Client-side, so the music keeps playing.
                 onClose();
-                useStore.setState({ isLyricsMode: false, isNowPlayingOpen: false });
+                useStore.setState({ isLyricsMode: false });
                 router.push('/plans');
               }}
               className="w-full py-4 bg-[#fa2d48] rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg hover:bg-[#fa2d48]/90 transition active:scale-95 flex items-center justify-center gap-2"

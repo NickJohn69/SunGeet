@@ -123,22 +123,9 @@ const useStore = create(
       shuffle: false,
       repeat: 'none', // none, one, all
       userPlaylists: [],
-      isSidebarOpen: false, // Default to false for better mobile-first behavior
       shuffleNextId: null, // Chosen ahead of time so it can be preloaded
-      isNowPlayingOpen: false,
-      isAesthetic: false, // theme; remembered per tab only, so a new visit starts classic
-      themeRestored: false,
-      restoreTheme: () => {
-        if (sessionStorage.getItem('sungeet-aesthetic')) set({ isAesthetic: true, themeRestored: true });
-      },
-      setAesthetic: (isAesthetic) => {
-        if (isAesthetic) sessionStorage.setItem('sungeet-aesthetic', '1');
-        else sessionStorage.removeItem('sungeet-aesthetic');
-        set({ isAesthetic });
-      },
       pickerSong: null, // Song waiting to be added to a playlist
       
-      setNowPlayingOpen: (isOpen) => set({ isNowPlayingOpen: isOpen }),
       openPlaylistPicker: (song) => set({ pickerSong: song }),
       closePlaylistPicker: () => set({ pickerSong: null }),
 
@@ -153,8 +140,6 @@ const useStore = create(
         get().setCurrentSong(song);
       },
       
-      toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
-      setSidebarOpen: (isOpen) => set({ isSidebarOpen: isOpen }),
       toggleLyricsMode: () => set((state) => ({ isLyricsMode: !state.isLyricsMode })),
       
       setCurrentSong: (song) => {

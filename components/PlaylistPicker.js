@@ -12,7 +12,6 @@ export default function PlaylistPicker() {
   const close = useStore((s) => s.closePlaylistPicker);
   const playlists = useStore((s) => s.userPlaylists);
   const addSongToPlaylist = useStore((s) => s.addSongToPlaylist);
-  const setNowPlayingOpen = useStore((s) => s.setNowPlayingOpen);
   const router = useRouter();
   const [showGuard, setShowGuard] = useState(false);
 
@@ -34,7 +33,6 @@ export default function PlaylistPicker() {
                 type="button"
                 onClick={() => {
                   close();
-                  setNowPlayingOpen(false);
                   router.push('/playlists');
                 }}
                 className="accent-fill rounded-full px-6 py-3 text-sm font-bold"

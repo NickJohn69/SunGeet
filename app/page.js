@@ -1,9 +1,5 @@
-'use client';
-
-import Library from '../components/Library';
-
-export default function Home() {
-  return (
-    <Library />
-  );
+// The screen is drawn by the aesthetic shell (components/aesthetic/Views.js); this file
+// only registers the route.
+export default function Page() {
+  return null;
 }

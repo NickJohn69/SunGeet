@@ -15,13 +15,13 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#07060b',
+  themeColor: '#e9e9ec',
   colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" data-aesthetic="">
       <body className="antialiased bg-background text-foreground">
         <AppShell>{children}</AppShell>
       </body>

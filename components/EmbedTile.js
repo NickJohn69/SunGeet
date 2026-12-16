@@ -20,7 +20,6 @@ function Tile() {
   const host = useRef(null);
   const mode = usePlayback((s) => s.mode);
   const songId = useStore((s) => s.currentSong?.id);
-  const sheetOpen = useStore((s) => s.isNowPlayingOpen);
   const setIsPlaying = useStore((s) => s.setIsPlaying);
   const [dismissed, setDismissed] = useState(null); // the song it was closed for
 
@@ -35,11 +34,7 @@ function Tile() {
     <div
       className={`fixed z-[70] w-[min(356px,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl transition-opacity duration-300 ${
         visible ? 'opacity-100' : 'pointer-events-none invisible opacity-0'
-      } ${
-        sheetOpen
-          ? 'left-1/2 top-[calc(var(--safe-t)+4.25rem)] -translate-x-1/2 lg:left-[max(1.5rem,calc(50%-31rem))] lg:top-1/2 lg:-translate-y-1/2 lg:translate-x-0'
-          : 'right-2 bottom-[calc(var(--tabbar-h)+var(--safe-b)+6.25rem)] lg:right-4 lg:bottom-28'
-      }`}
+      } right-2 bottom-24 lg:right-4 lg:bottom-28`}
     >
       <div className="flex items-center justify-between bg-black/80 px-3 py-1 text-[10px] font-semibold text-white/60">
         <span>Playing from YouTube · pauses when the screen locks</span>

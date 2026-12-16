@@ -218,7 +218,12 @@ input[type="range"].glass-range::-moz-range-thumb {
   }
 }
 
-/* ── Aesthetic theme: popups and lyrics turn light ───────────── */
+/* ── Aesthetic theme: the only theme. Popups and lyrics turn light ───── */
+html[data-aesthetic],
+html[data-aesthetic] body {
+  background-color: #e9e9ec;
+}
+
 html[data-aesthetic] .liquid-glass-strong,
 html[data-aesthetic] .liquid-lyrics-panel,
 html[data-aesthetic] .liquid-lyrics-panel img {

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import useStore from '../../store/useStore';
 import useAuthStore from '../../store/authStore';
-import { importLocalSong } from '../Sidebar';
+import { importLocalSong } from '../../lib/importLocalSong';
 import s from './Tabs.module.css';
 
 const TABS = [

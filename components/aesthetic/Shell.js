@@ -87,7 +87,6 @@ export default function AestheticShell({ children }) {
   const pathname = usePathname();
   const scene = useScene();
   const { scale, box, size } = scene;
-  const setAesthetic = useStore((st) => st.setAesthetic);
   const user = useAuthStore((st) => st.user);
   const [loginOpen, setLoginOpen] = useState(false);
   const [popup, setPopup] = useState(null); // 'profile' | 'bell'
@@ -117,7 +116,6 @@ export default function AestheticShell({ children }) {
           <button type="button" className={s.icon} onClick={() => setPopup('bell')} aria-label="Notifications">
             <Bell size={15} />
           </button>
-          <button type="button" className={s.chip} onClick={() => setAesthetic(false)}>Classic</button>
         </div>
         <div key={pathname} className={s.body}>
           <Views pathname={pathname} onSignIn={() => setLoginOpen(true)}>{children}</Views>

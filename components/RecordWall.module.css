@@ -109,18 +109,6 @@
   align-self: stretch;
 }
 
-.canvas .classic {
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  padding: 3px 12px;
-  transition: background 0.25s var(--ease), color 0.25s var(--ease);
-}
-
-.canvas .classic:hover {
-  background: var(--ink);
-  color: #fff;
-}
-
 .toggle {
   position: absolute;
   left: 50%;
