@@ -10,7 +10,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 # The package's own installer fetches the Python build of yt-dlp, which isn't needed:
 # `npm run build` downloads the self-contained one instead (scripts/prepare-ytdlp.mjs).
-RUN YOUTUBE_DL_SKIP_DOWNLOAD=1 npm ci --include=dev
+# `npm install`, not `npm ci`: the lock file comes from a newer npm than this image has,
+# and `ci` refuses any mismatch.
+RUN YOUTUBE_DL_SKIP_DOWNLOAD=1 npm install --include=dev --no-audit --no-fund
 
 COPY . .
 RUN npm run build
